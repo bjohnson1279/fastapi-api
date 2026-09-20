@@ -1,5 +1,5 @@
 import math
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
@@ -60,7 +60,7 @@ def optimize_route(req: OptimizeRouteRequest, db: Session = Depends(get_db)):
     return route
 
 @router.post("/emergency")
-def emergency_dispatch(req: EmergencyDispatchRequest, db: Session = Depends(get_db)):
+def emergency_dispatch(req: EmergencyDispatchRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     # Property is mocked for MVP
     prop_coords = geocode_property(req.property_id)
 
@@ -87,9 +87,36 @@ def emergency_dispatch(req: EmergencyDispatchRequest, db: Session = Depends(get_
     job.status = "scheduled"
     db.commit()
 
+    from app.services.event_bus import event_bus
+    background_tasks.add_task(event_bus.broadcast, 'job_assigned', {
+        'job_id': str(job.id),
+        'technician_id': str(nearest_tech.id)
+    })
+
     return {
         "message": f"Emergency dispatch assigned to {nearest_tech.id}",
         "technician_id": nearest_tech.id,
         "job_id": job.id,
         "distance": min_distance
     }
+
+@router.post("/auto-schedule")
+def auto_schedule(db: Session = Depends(get_db)):
+    jobs = db.query(Job).filter(Job.technician_id == None, Job.status == "draft").all()
+    techs = db.query(Technician).filter(Technician.status == TechStatus.available).all()
+    schedule = []
+    for i, job in enumerate(jobs):
+        tech_id = techs[i % len(techs)].id if techs else None
+        schedule.append({"jobId": job.id, "technicianId": tech_id, "estimatedDriveTimeMins": 15})
+    return schedule
+
+@router.post("/commit-schedule")
+def commit_schedule(req: dict, db: Session = Depends(get_db)):
+    for item in req.get("schedule", []):
+        if item.get("technicianId"):
+            job = db.query(Job).filter(Job.id == item["jobId"]).first()
+            if job:
+                job.technician_id = item["technicianId"]
+                job.status = "scheduled"
+    db.commit()
+    return {"success": True}

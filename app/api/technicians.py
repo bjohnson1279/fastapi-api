@@ -69,4 +69,12 @@ async def update_location(technician_id: str, body: LocationUpdate, db: AsyncSes
         )
     )
     await db.commit()
+    
+    from app.services.event_bus import event_bus
+    await event_bus.broadcast('tech_updated', {
+        'technician_id': technician_id,
+        'lat': body.lat,
+        'lng': body.lng
+    })
+    
     return {"success": True}

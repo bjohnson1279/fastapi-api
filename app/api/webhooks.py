@@ -42,6 +42,13 @@ async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db
                 db.add(log)
                 await db.commit()
 
+                from app.services.event_bus import event_bus
+                await event_bus.broadcast('sms_received', {
+                    'customer_id': str(customer.id),
+                    'phone_number': from_number,
+                    'body': body
+                })
+
     twiml = MessagingResponse()
     return Response(content=str(twiml), media_type="text/xml")
 

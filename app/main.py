@@ -1,14 +1,14 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import jobs, contracts, finance, dispatch, customers, technicians, hr, canvass, analytics, webhooks, agreements
+from app.api import jobs, contracts, finance, dispatch, customers, technicians, hr, canvass, analytics, webhooks, agreements, events, properties
 from app.core.config import settings
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.database import AsyncSessionLocal
 from sqlalchemy import select, update
 from datetime import datetime
 from app.cron.health_score import calculate_nightly_health_scores
-
+from app.cron.job_generation import calculate_daily_job_generation
 
 async def process_notification_queue():
     """Background task that processes pending notifications every minute."""
@@ -54,6 +54,7 @@ scheduler = AsyncIOScheduler()
 async def lifespan(app: FastAPI):
     scheduler.add_job(process_notification_queue, 'interval', minutes=1, id='notification_processor')
     scheduler.add_job(calculate_nightly_health_scores, 'cron', hour=0, minute=0, id='health_score_processor')
+    scheduler.add_job(calculate_daily_job_generation, 'cron', hour=0, minute=0, id='job_generation_processor')
     scheduler.start()
     yield
     scheduler.shutdown()
@@ -81,6 +82,7 @@ app.include_router(contracts.router, prefix="/api/v1/contracts", tags=["contract
 app.include_router(customers.router, prefix="/api/v1/customers", tags=["customers"])
 app.include_router(technicians.router, prefix="/api/v1/technicians", tags=["technicians"])
 app.include_router(agreements.router, prefix="/api/v1", tags=["agreements"])
+app.include_router(properties.router, prefix="/api/v1/properties", tags=["properties"])
 
 # Finance & Analytics
 app.include_router(finance.router, prefix="/api/v1", tags=["finance"])
@@ -97,3 +99,6 @@ app.include_router(dispatch.router, prefix="/api/v1", tags=["dispatch"])
 
 # Webhooks
 app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+
+# SSE Events
+app.include_router(events.router, prefix="/api/events", tags=["events"])
