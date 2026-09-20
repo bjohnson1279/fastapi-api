@@ -1,0 +1,119 @@
+from fastapi import APIRouter, Depends, UploadFile, File, Form
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+from app.core.database import get_db
+from app.models.all_models import User, UserRole, EmployeeCertification, TrainingCourse, Commission, EmployeeOnboardingTask, EmployeeDocument
+from datetime import datetime
+import os, uuid
+
+router = APIRouter()
+
+UPLOAD_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'uploads')
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+
+@router.get("/staff")
+async def get_staff(db: AsyncSession = Depends(get_db)):
+    internal_roles = [UserRole.SUPER_ADMIN, UserRole.DISPATCHER, UserRole.TECHNICIAN,
+                      UserRole.DOOR_TO_DOOR_SALES, UserRole.CUSTOMER_SERVICE_REP, UserRole.MANAGER]
+    result = await db.execute(
+        select(User).where(User.role.in_(internal_roles)).options(
+            selectinload(User.certifications).selectinload(EmployeeCertification.course),
+            selectinload(User.commissions),
+        )
+    )
+    users = result.scalars().all()
+    return [
+        {
+            "id": str(u.id),
+            "email": u.email,
+            "role": u.role.value if u.role else None,
+            "certifications": [
+                {"id": str(c.id), "course": c.course.title if c.course else None, "status": c.status, "expiresAt": str(c.expires_at) if c.expires_at else None}
+                for c in (u.certifications or [])
+            ],
+            "totalCommissions": float(sum(c.amount for c in (u.commissions or []) if not c.is_clawed_back)),
+        }
+        for u in users
+    ]
+
+
+@router.get("/courses")
+async def get_courses(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(TrainingCourse))
+    courses = result.scalars().all()
+    return [
+        {"id": str(c.id), "title": c.title, "description": c.description, "isMandatory": c.is_mandatory, "validityMonths": c.validity_months}
+        for c in courses
+    ]
+
+
+@router.post("/certifications")
+async def assign_certification(user_id: str = Form(...), course_id: str = Form(...), db: AsyncSession = Depends(get_db)):
+    cert = EmployeeCertification(
+        user_id=user_id,
+        course_id=course_id,
+        completed_at=datetime.utcnow(),
+        status='active'
+    )
+    db.add(cert)
+    await db.commit()
+    await db.refresh(cert)
+    return {"id": str(cert.id), "status": "active"}
+
+
+@router.get("/onboarding/{user_id}/tasks")
+async def get_onboarding_tasks(user_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(EmployeeOnboardingTask).where(EmployeeOnboardingTask.user_id == user_id).options(
+            selectinload(EmployeeOnboardingTask.checklist),
+            selectinload(EmployeeOnboardingTask.documents),
+        )
+    )
+    tasks = result.scalars().all()
+    return [
+        {
+            "id": str(t.id),
+            "taskName": t.checklist.task_name if t.checklist else None,
+            "requiresDocument": t.checklist.requires_document if t.checklist else False,
+            "status": t.status,
+            "completedAt": str(t.completed_at) if t.completed_at else None,
+            "documents": [{"id": str(d.id), "type": d.document_type, "path": d.file_path} for d in (t.documents or [])],
+        }
+        for t in tasks
+    ]
+
+
+@router.post("/onboarding/upload")
+async def upload_document(
+    user_id: str = Form(...),
+    task_id: str = Form(None),
+    document_type: str = Form(...),
+    document: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db)
+):
+    filename = f"{uuid.uuid4()}{os.path.splitext(document.filename or '')[1]}"
+    filepath = os.path.join(UPLOAD_DIR, filename)
+    content = await document.read()
+    with open(filepath, 'wb') as f:
+        f.write(content)
+
+    doc = EmployeeDocument(
+        user_id=user_id,
+        task_id=task_id,
+        document_type=document_type,
+        file_path=filepath,
+    )
+    db.add(doc)
+
+    if task_id:
+        result = await db.execute(select(EmployeeOnboardingTask).where(EmployeeOnboardingTask.id == task_id))
+        task = result.scalars().first()
+        if task:
+            task.status = 'completed'
+            task.completed_at = datetime.utcnow()
+
+    await db.commit()
+    await db.refresh(doc)
+    return {"success": True, "documentId": str(doc.id)}
