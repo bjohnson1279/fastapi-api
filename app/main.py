@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import jobs, contracts, finance, dispatch, customers, technicians, hr, canvass, analytics, webhooks, agreements, events, properties
+from app.api import jobs, contracts, finance, dispatch, customers, technicians, hr, canvass, analytics, webhooks, agreements, events, properties, marketing, inventory
 from app.core.config import settings
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.database import AsyncSessionLocal
@@ -96,6 +96,12 @@ app.include_router(canvass.router, prefix="/api/v1/sales", tags=["sales"])
 
 # Dispatch
 app.include_router(dispatch.router, prefix="/api/v1", tags=["dispatch"])
+
+# Marketing
+app.include_router(marketing.router, prefix="/api/v1/marketing", tags=["marketing"])
+
+# Inventory
+app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["inventory"])
 
 # Webhooks
 app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
