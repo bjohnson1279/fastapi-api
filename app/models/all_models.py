@@ -87,6 +87,9 @@ class Tenant(Base):
     users = relationship('User', back_populates='tenant')
     territories = relationship('Territory', back_populates='tenant')
     do_not_knock_records = relationship('DoNotKnockRecord', back_populates='tenant')
+    chat_conversations = relationship('ChatConversation', back_populates='tenant')
+    chat_messages = relationship('ChatMessage', back_populates='tenant')
+    canned_responses = relationship('CannedResponse', back_populates='tenant')
 
 
 class User(Base):
@@ -110,6 +113,7 @@ class User(Base):
     documents = relationship('EmployeeDocument', back_populates='user')
     notifications = relationship('Notification', back_populates='user')
     assigned_territories = relationship('Territory', back_populates='assigned_rep')
+    assigned_chat_conversations = relationship('ChatConversation', back_populates='assigned_csr')
 
 
 class Technician(Base):
@@ -148,6 +152,7 @@ class Customer(Base):
     emails = relationship('CustomerEmail', back_populates='customer')
     notification_queue = relationship('NotificationQueue', back_populates='customer')
     health_score = relationship('CustomerHealthScore', uselist=False, back_populates='customer')
+    chat_conversations = relationship('ChatConversation', back_populates='customer')
 
 
 class Property(Base):
@@ -608,4 +613,55 @@ class DoNotKnockRecord(Base):
 
     tenant = relationship("Tenant", back_populates="do_not_knock_records")
     territory = relationship("Territory", back_populates="do_not_knock_records")
+
+
+class ChatConversation(Base):
+    __tablename__ = 'chat_conversations'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id', ondelete='CASCADE'), nullable=False)
+    customer_id = Column(UUID(as_uuid=True), ForeignKey('customers.id', ondelete='CASCADE'), nullable=False)
+    assigned_csr_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='SET NULL'))
+    status = Column(String(50), nullable=False, default='OPEN')
+    subject = Column(String(255))
+    last_message_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+    tenant = relationship('Tenant', back_populates='chat_conversations')
+    customer = relationship('Customer', back_populates='chat_conversations')
+    assigned_csr = relationship('User', back_populates='assigned_chat_conversations')
+    messages = relationship('ChatMessage', back_populates='conversation', cascade='all, delete-orphan', order_by='ChatMessage.created_at')
+
+
+class ChatMessage(Base):
+    __tablename__ = 'chat_messages'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id', ondelete='CASCADE'), nullable=False)
+    conversation_id = Column(UUID(as_uuid=True), ForeignKey('chat_conversations.id', ondelete='CASCADE'), nullable=False)
+    sender_type = Column(String(50), nullable=False)
+    sender_id = Column(UUID(as_uuid=True))
+    sender_name = Column(String(255))
+    message_text = Column(Text, nullable=False)
+    is_read = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+    tenant = relationship('Tenant', back_populates='chat_messages')
+    conversation = relationship('ChatConversation', back_populates='messages')
+
+
+class CannedResponse(Base):
+    __tablename__ = 'canned_responses'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id', ondelete='CASCADE'), nullable=False)
+    shortcut = Column(String(50), nullable=False)
+    title = Column(String(255), nullable=False)
+    category = Column(String(100), nullable=False, default='GENERAL')
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+    tenant = relationship('Tenant', back_populates='canned_responses')
+
 

@@ -24,6 +24,7 @@ from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
 from app.domains.comms import routes_webhooks as webhooks
 from app.domains.comms import routes_events as events
+from app.domains.comms import routes_chat as chat
 
 from app.domains.sales import routes_canvass as canvass
 from app.domains.sales import routes_agreements as agreements
@@ -135,3 +136,6 @@ app.include_router(webhooks_stripe.router, prefix="/api/v1/webhooks/stripe", tag
 
 # SSE Events
 app.include_router(events.router, prefix="/api/events", tags=["events"])
+
+# Live Chat
+app.include_router(chat.router, prefix="/api/v1")
