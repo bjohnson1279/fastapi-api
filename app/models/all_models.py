@@ -85,6 +85,8 @@ class Tenant(Base):
     created_at = Column(DateTime(timezone=True))
     updated_at = Column(DateTime(timezone=True))
     users = relationship('User', back_populates='tenant')
+    territories = relationship('Territory', back_populates='tenant')
+    do_not_knock_records = relationship('DoNotKnockRecord', back_populates='tenant')
 
 
 class User(Base):
@@ -107,6 +109,7 @@ class User(Base):
     onboarding_tasks = relationship('EmployeeOnboardingTask', back_populates='user')
     documents = relationship('EmployeeDocument', back_populates='user')
     notifications = relationship('Notification', back_populates='user')
+    assigned_territories = relationship('Territory', back_populates='assigned_rep')
 
 
 class Technician(Base):
@@ -275,6 +278,8 @@ class CanvassPin(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id'), nullable=False)
     sales_rep_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    territory_id = Column(UUID(as_uuid=True), ForeignKey('territories.id'))
+    is_do_not_knock = Column(Boolean, default=False)
     lat = Column(Numeric(10, 7), nullable=False)
     lng = Column(Numeric(10, 7), nullable=False)
     address = Column(String(255))
@@ -283,6 +288,7 @@ class CanvassPin(Base):
     created_at = Column(DateTime(timezone=True))
     updated_at = Column(DateTime(timezone=True))
     sales_rep = relationship('User', back_populates='canvass_pins')
+    territory = relationship('Territory', back_populates='canvass_pins')
 
 
 class Commission(Base):
@@ -564,3 +570,42 @@ class PurchaseOrder(Base):
     expected_delivery_date = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Territory(Base):
+    __tablename__ = "territories"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+    assigned_rep_id = Column(UUID(as_uuid=True), ForeignKey("users.id"))
+    color = Column(String(50), default="#3b82f6")
+    polygon_coordinates = Column(JSONB, nullable=False)
+    quota_target = Column(Numeric(10, 2), default=0.00)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+    tenant = relationship("Tenant", back_populates="territories")
+    assigned_rep = relationship("User", back_populates="assigned_territories")
+    canvass_pins = relationship("CanvassPin", back_populates="territory")
+    do_not_knock_records = relationship("DoNotKnockRecord", back_populates="territory")
+
+
+class DoNotKnockRecord(Base):
+    __tablename__ = "do_not_knock_records"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    territory_id = Column(UUID(as_uuid=True), ForeignKey("territories.id"))
+    address = Column(String(255), nullable=False)
+    lat = Column(Numeric(10, 7))
+    lng = Column(Numeric(10, 7))
+    reason = Column(String(255), default="Customer Request")
+    expires_at = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+    tenant = relationship("Tenant", back_populates="do_not_knock_records")
+    territory = relationship("Territory", back_populates="do_not_knock_records")
+

@@ -28,6 +28,7 @@ from app.domains.comms import routes_events as events
 from app.domains.sales import routes_canvass as canvass
 from app.domains.sales import routes_agreements as agreements
 from app.domains.sales import routes_marketing as marketing
+from app.domains.sales import routes_territories as territories
 
 from app.domains.hr import routes as hr
 
@@ -117,6 +118,7 @@ app.include_router(hr.router, prefix="/api/v1/hr", tags=["hr"])
 
 # Sales
 app.include_router(canvass.router, prefix="/api/v1/sales", tags=["sales"])
+app.include_router(territories.router)
 
 # Dispatch
 app.include_router(dispatch.router, prefix="/api/v1", tags=["dispatch"])
