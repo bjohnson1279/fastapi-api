@@ -4,6 +4,7 @@ from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.core.database import Base
 import uuid
 import enum
+from datetime import datetime
 
 
 # ── Enums ──
@@ -321,9 +322,14 @@ class ChemicalApplicationLog(Base):
     unit = Column(String(50), nullable=False)
     target_pests = Column(JSONB)
     weather_conditions = Column(JSONB)
-    applied_at = Column(DateTime(timezone=True))
+    applied_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    photo_url = Column(String(500), nullable=True)
+    inventory_item_id = Column(UUID(as_uuid=True), ForeignKey('inventory_items.id'), nullable=True)
+    epa_registration_no = Column(String(100), nullable=True)
+
     job = relationship('Job', back_populates='chemical_logs')
     technician = relationship('Technician', back_populates='chemical_logs')
+    inventory_item = relationship('InventoryItem')
 
 
 class ContactLog(Base):
