@@ -4,7 +4,7 @@ from sqlalchemy.future import select
 from typing import List
 
 from app.core.database import get_db
-from app.models.job import Job
+from app.models.all_models import Job
 from app.schemas.job import JobCreate, JobResponse
 
 router = APIRouter()

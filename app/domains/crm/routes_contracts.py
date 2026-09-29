@@ -4,7 +4,7 @@ from sqlalchemy.future import select
 from typing import List
 
 from app.core.database import get_db
-from app.models.domain import ServiceContract
+from app.models.all_models import ServiceContract
 from app.schemas.contract import ContractCreate, ContractResponse
 
 router = APIRouter()

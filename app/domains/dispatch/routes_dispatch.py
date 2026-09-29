@@ -5,8 +5,8 @@ from typing import List
 from uuid import UUID
 
 from app.core.database import get_db
-from app.models.job import Job
-from app.models.technician import Technician, TechStatus
+from app.models.all_models import Job
+from app.models.all_models import Technician, TechStatus
 from app.schemas.dispatch import OptimizeRouteRequest, EmergencyDispatchRequest
 
 router = APIRouter(prefix="/dispatch", tags=["Dispatch"])
@@ -87,7 +87,7 @@ def emergency_dispatch(req: EmergencyDispatchRequest, background_tasks: Backgrou
     job.status = "scheduled"
     db.commit()
 
-    from app.services.event_bus import event_bus
+    from app.domains.comms.event_bus import event_bus
     background_tasks.add_task(event_bus.broadcast, 'job_assigned', {
         'job_id': str(job.id),
         'technician_id': str(nearest_tech.id)

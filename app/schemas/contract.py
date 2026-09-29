@@ -2,7 +2,7 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional
 from datetime import date, datetime
 from uuid import UUID
-from app.models.domain import ContractCadence
+from app.models.all_models import ContractCadence
 
 class ContractBase(BaseModel):
     tenant_id: UUID

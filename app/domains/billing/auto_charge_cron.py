@@ -1,5 +1,5 @@
 import asyncio
-from app.services.stripe_service import StripeService
+from app.domains.billing.stripe_service import StripeService
 
 async def auto_charge_recurring_contracts():
     print("Running auto-charge recurring contracts...")

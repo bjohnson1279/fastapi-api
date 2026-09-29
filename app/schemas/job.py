@@ -2,7 +2,7 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional
 from datetime import datetime
 from uuid import UUID
-from app.models.job import JobStatus
+from app.models.all_models import JobStatus
 
 class JobBase(BaseModel):
     tenant_id: UUID

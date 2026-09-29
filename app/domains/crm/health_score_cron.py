@@ -1,5 +1,5 @@
 from app.core.database import AsyncSessionLocal
-from app.services.health_score_service import HealthScoreService
+from app.domains.crm.health_score_service import HealthScoreService
 import logging
 
 logger = logging.getLogger(__name__)

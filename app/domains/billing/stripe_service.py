@@ -1,7 +1,8 @@
-import stripe
-from app.core.config import settings
-
-stripe.api_key = settings.STRIPE_SECRET_KEY
+try:
+    import stripe
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+except ImportError:
+    stripe = None
 
 class StripeService:
     @staticmethod

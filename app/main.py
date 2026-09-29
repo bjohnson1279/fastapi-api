@@ -1,19 +1,43 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import jobs, contracts, finance, dispatch, customers, technicians, hr, canvass, analytics, webhooks, agreements, events, properties, marketing, inventory
 from app.core.config import settings
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.database import AsyncSessionLocal
 from sqlalchemy import select, update
 from datetime import datetime
-from app.cron.health_score import calculate_nightly_health_scores
-from app.cron.job_generation import calculate_daily_job_generation
+
+# Domain routers
+from app.domains.dispatch import routes_jobs as jobs
+from app.domains.dispatch import routes_technicians as technicians
+from app.domains.dispatch import routes_dispatch as dispatch
+from app.domains.dispatch import routes_inventory as inventory
+from app.domains.dispatch.job_generation_cron import calculate_daily_job_generation
+
+from app.domains.billing import routes as finance
+from app.domains.billing import routes_stripe_webhook as webhooks_stripe
+
+from app.domains.crm import routes_customers as customers
+from app.domains.crm import routes_contracts as contracts
+from app.domains.crm import routes_properties as properties
+from app.domains.crm.health_score_cron import calculate_nightly_health_scores
+
+from app.domains.comms import routes_webhooks as webhooks
+from app.domains.comms import routes_events as events
+
+from app.domains.sales import routes_canvass as canvass
+from app.domains.sales import routes_agreements as agreements
+from app.domains.sales import routes_marketing as marketing
+
+from app.domains.hr import routes as hr
+
+from app.domains.analytics import routes as analytics
+
 
 async def process_notification_queue():
     """Background task that processes pending notifications every minute."""
     from app.models.all_models import NotificationQueue
-    from app.services.notification_service import NotificationService
+    from app.domains.comms.notification_service import NotificationService
 
     svc = NotificationService()
     async with AsyncSessionLocal() as db:
@@ -76,7 +100,7 @@ async def health_check():
     return {"status": "ok", "service": "fastapi-api"}
 
 
-# Core routes
+# Core routes (Dispatch, CRM, Sales)
 app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["jobs"])
 app.include_router(contracts.router, prefix="/api/v1/contracts", tags=["contracts"])
 app.include_router(customers.router, prefix="/api/v1/customers", tags=["customers"])
@@ -105,6 +129,7 @@ app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["inventor
 
 # Webhooks
 app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+app.include_router(webhooks_stripe.router, prefix="/api/v1/webhooks/stripe", tags=["stripe-webhooks"])
 
 # SSE Events
 app.include_router(events.router, prefix="/api/events", tags=["events"])

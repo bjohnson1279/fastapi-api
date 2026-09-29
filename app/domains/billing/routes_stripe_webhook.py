@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Request, HTTPException
-from app.services.stripe_service import StripeService
+from app.domains.billing.stripe_service import StripeService
 
 router = APIRouter()
 

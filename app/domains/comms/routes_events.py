@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 import asyncio
-from app.services.event_bus import event_bus
+from app.domains.comms.event_bus import event_bus
 
 router = APIRouter()
 
