@@ -10,6 +10,7 @@ from app.models.all_models import (
     ChemicalApplicationLog,
     PropertyPestRiskScore,
 )
+from .climate_service import ClimateService
 
 
 class PestRiskService:
@@ -74,23 +75,39 @@ class PestRiskService:
         else:
             chemical_decay_factor = 1.55
 
-        # 4. Seasonal and climate factor
+        lat = float(prop.lat) if prop.lat is not None else 39.7817
+        lng = float(prop.lng) if prop.lng is not None else -89.6501
+
+        # 4. Live Climate API integration & Seasonal vector
         current_month = now.month
         seasonal = cls.get_seasonal_vector(current_month)
         seasonal_vector = seasonal["vector"]
-        weather_factor = seasonal["factor"]
-        weather_summary = "Seasonal ambient baseline"
+        seasonal_factor = seasonal["factor"]
 
-        if latest_log and latest_log.weather_conditions and isinstance(latest_log.weather_conditions, dict):
-            wc = latest_log.weather_conditions
-            humidity = wc.get("humidity")
-            temperature = wc.get("temperature")
-            if humidity and float(humidity) > 70:
-                weather_factor *= 1.15
-                weather_summary = f"High humidity ({humidity}%) accelerating reproductive cycles"
-            elif temperature and float(temperature) > 85:
-                weather_factor *= 1.20
-                weather_summary = f"High heat index ({temperature}°F) driving subterranean emergence"
+        climate = await ClimateService.get_climate_data(lat, lng)
+
+        weather_factor = seasonal_factor
+        weather_summary = f"Live Climate ({climate['source']}): {climate['temperature']:.1f}°F, {climate['relativeHumidity']:.0f}% humidity, {climate['conditionSummary']}"
+
+        if climate["relativeHumidity"] >= 70:
+            weather_factor *= 1.18
+            weather_summary += " | High humidity accelerating pest emergence"
+        elif climate["relativeHumidity"] <= 35:
+            weather_factor *= 1.05
+            weather_summary += " | Low humidity driving pests to indoor water sources"
+
+        if climate["temperature"] >= 85:
+            weather_factor *= 1.22
+            weather_summary += " | High heat index driving subterranean swarming"
+        elif climate["temperature"] <= 50:
+            weather_factor *= 1.15
+            weather_summary += " | Low outdoor temp driving rodent/roach intrusion"
+        else:
+            weather_factor *= 1.10
+
+        if climate["precipitation"] >= 0.20:
+            chemical_decay_factor *= 1.25
+            weather_summary += f" | Rainfall ({climate['precipitation']:.2f} in) degrading exterior barrier"
 
         # 5. Target pest & severity
         primary_target_pest = "Carpenter Ants"
@@ -139,9 +156,6 @@ class PestRiskService:
         else:
             upsell_recommendation = "Quarterly Interior/Exterior Pest Defense Bundle with Rodent Bait Station Upgrade."
 
-        lat = float(prop.lat) if prop.lat is not None else 39.7817
-        lng = float(prop.lng) if prop.lng is not None else -89.6501
-
         # 7. Record in property_pest_risk_scores table
         score_record = PropertyPestRiskScore(
             tenant_id=tenant_id,
@@ -181,6 +195,11 @@ class PestRiskService:
                 "lastChemicalUsed": chemical_name,
                 "weatherConditionSummary": weather_summary,
                 "propertyVulnerability": "Standard perimeter",
+                "temperature": climate["temperature"],
+                "humidity": climate["relativeHumidity"],
+                "precipitation": climate["precipitation"],
+                "windSpeed": climate["windSpeed"],
+                "climateSource": climate["source"],
             }
         }
 

@@ -87,7 +87,14 @@ async def get_dashboard_analytics(db: AsyncSession = Depends(get_db)):
 
 
 from app.domains.analytics.pest_risk_service import PestRiskService
+from app.domains.analytics.climate_service import ClimateService
 import uuid
+
+
+@router.get("/pest-risk/climate")
+async def get_pest_risk_climate(lat: float = 39.7817, lng: float = -89.6501):
+    climate = await ClimateService.get_climate_data(lat, lng)
+    return climate
 
 
 @router.get("/pest-risk/heatmap")
