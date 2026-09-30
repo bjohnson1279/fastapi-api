@@ -84,3 +84,29 @@ async def get_dashboard_analytics(db: AsyncSession = Depends(get_db)):
         "techLeaderboard": tech_leaderboard,
         "salesLeaderboard": sales_leaderboard,
     }
+
+
+from app.domains.analytics.pest_risk_service import PestRiskService
+import uuid
+
+
+@router.get("/pest-risk/heatmap")
+async def get_pest_risk_heatmap(db: AsyncSession = Depends(get_db)):
+    default_tenant_id = uuid.UUID("3fa85f64-5717-4562-b3fc-2c963f66afa6")
+    points = await PestRiskService.get_heatmap_data(default_tenant_id, db)
+    return points
+
+
+@router.get("/pest-risk/{property_id}")
+async def get_property_pest_risk(property_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    default_tenant_id = uuid.UUID("3fa85f64-5717-4562-b3fc-2c963f66afa6")
+    prediction = await PestRiskService.calculate_property_risk(property_id, default_tenant_id, db)
+    return prediction
+
+
+@router.post("/pest-risk/recalculate")
+async def recalculate_pest_risks(db: AsyncSession = Depends(get_db)):
+    default_tenant_id = uuid.UUID("3fa85f64-5717-4562-b3fc-2c963f66afa6")
+    points = await PestRiskService.get_heatmap_data(default_tenant_id, db)
+    return {"success": True, "count": len(points), "records": points}
+

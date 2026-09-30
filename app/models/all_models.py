@@ -90,6 +90,7 @@ class Tenant(Base):
     chat_conversations = relationship('ChatConversation', back_populates='tenant')
     chat_messages = relationship('ChatMessage', back_populates='tenant')
     canned_responses = relationship('CannedResponse', back_populates='tenant')
+    pest_risk_scores = relationship('PropertyPestRiskScore', back_populates='tenant')
 
 
 class User(Base):
@@ -163,12 +164,15 @@ class Property(Base):
     city = Column(String(100))
     state = Column(String(100))
     zip_code = Column(String(20))
+    lat = Column(Numeric(10, 7), default=39.7817)
+    lng = Column(Numeric(10, 7), default=-89.6501)
     created_at = Column(DateTime(timezone=True))
     updated_at = Column(DateTime(timezone=True))
     customer = relationship('Customer', back_populates='properties')
     jobs = relationship('Job', back_populates='property')
     contracts = relationship('ServiceContract', back_populates='property')
     internal_notes = relationship('InternalNote', back_populates='property')
+    pest_risk_scores = relationship('PropertyPestRiskScore', back_populates='property')
 
 
 class ServiceContract(Base):
@@ -663,5 +667,30 @@ class CannedResponse(Base):
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
 
     tenant = relationship('Tenant', back_populates='canned_responses')
+
+
+class PropertyPestRiskScore(Base):
+    __tablename__ = 'property_pest_risk_scores'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id', ondelete='CASCADE'), nullable=False)
+    property_id = Column(UUID(as_uuid=True), ForeignKey('properties.id', ondelete='CASCADE'), nullable=False)
+    overall_risk_score = Column(Integer, nullable=False)
+    risk_level = Column(String(50), nullable=False)
+    primary_target_pest = Column(String(100), nullable=False)
+    resurgence_probability = Column(Numeric(5, 2), nullable=False)
+    days_to_projected_resurgence = Column(Integer, nullable=False)
+    weather_risk_factor = Column(Numeric(5, 2), nullable=False, default=1.0)
+    chemical_decay_factor = Column(Numeric(5, 2), nullable=False, default=1.0)
+    seasonal_vector = Column(String(50), nullable=False)
+    recommended_treatment = Column(Text, nullable=False)
+    upsell_recommendation = Column(Text)
+    calculated_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+    tenant = relationship('Tenant', back_populates='pest_risk_scores')
+    property = relationship('Property', back_populates='pest_risk_scores')
+
 
 
