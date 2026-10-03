@@ -18,6 +18,7 @@ from app.domains.billing import routes as finance
 from app.domains.billing import routes_stripe_webhook as webhooks_stripe
 
 from app.domains.crm import routes_customers as customers
+from app.domains.crm.routes_surveys import router as survey_router
 from app.domains.crm import routes_contracts as contracts
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
@@ -117,6 +118,7 @@ async def health_check():
 app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["jobs"])
 app.include_router(contracts.router, prefix="/api/v1/contracts", tags=["contracts"])
 app.include_router(customers.router, prefix="/api/v1/customers", tags=["customers"])
+app.include_router(survey_router, prefix="/api/v1/surveys", tags=["surveys"])
 app.include_router(technicians.router, prefix="/api/v1/technicians", tags=["technicians"])
 app.include_router(agreements.router, prefix="/api/v1", tags=["agreements"])
 app.include_router(properties.router, prefix="/api/v1/properties", tags=["properties"])
