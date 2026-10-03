@@ -104,6 +104,9 @@ app.add_middleware(
 
 app.add_middleware(UsageMeteringMiddleware)
 
+from app.core.audit_middleware import AuditMiddleware
+app.add_middleware(AuditMiddleware)
+
 
 @app.get("/health")
 async def health_check():
