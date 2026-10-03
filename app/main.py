@@ -88,6 +88,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
+from app.core.rate_limiter import limiter, RateLimitExceeded, _rate_limit_exceeded_handler
+from app.core.usage_metering import UsageMeteringMiddleware
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -95,6 +101,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(UsageMeteringMiddleware)
 
 
 @app.get("/health")
