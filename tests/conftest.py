@@ -1,0 +1,178 @@
+import os
+import pytest
+from unittest.mock import patch, MagicMock
+
+# 1. Override DATABASE_URL to avoid connecting to postgres:5432
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+
+from app.core.config import settings
+settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+
+from fastapi.testclient import TestClient
+from app.main import app
+from app.core.database import get_db
+import app.core.database as core_database
+
+
+class MockResult:
+    """Mock result object supporting mappings(), scalars(), fetchall(), etc."""
+    def __init__(self, data=None):
+        self._data = data if data is not None else []
+
+    def mappings(self):
+        return self
+
+    def scalars(self):
+        return self
+
+    def all(self):
+        return list(self._data)
+
+    def first(self):
+        return self._data[0] if self._data else None
+
+    def fetchall(self):
+        return list(self._data)
+
+    def fetchone(self):
+        return self._data[0] if self._data else None
+
+    def scalar(self):
+        if not self._data:
+            return None
+        item = self._data[0]
+        if isinstance(item, (tuple, list)):
+            return item[0]
+        return item
+
+    def __iter__(self):
+        return iter(self._data)
+
+
+class MockAsyncSession:
+    """Mock async SQLAlchemy session for unit tests."""
+    def __init__(self):
+        self.executed_queries = []
+        self.committed = False
+        self.rolled_back = False
+        self.added = []
+        self._results_queue = []
+
+    def queue_result(self, data):
+        """Queue a specific result (list of dicts, tuples, or objects) for execute()."""
+        self._results_queue.append(data)
+
+    def set_results(self, *results):
+        """Convenience method to queue one or multiple results."""
+        for r in results:
+            self._results_queue.append(r)
+
+    async def execute(self, statement, params=None):
+        self.executed_queries.append({"statement": statement, "params": params})
+        if self._results_queue:
+            next_data = self._results_queue.pop(0)
+            if isinstance(next_data, MockResult):
+                return next_data
+            return MockResult(next_data)
+
+        # Sensible defaults based on SQL query content
+        stmt_str = str(statement)
+        if "FROM survey_responses" in stmt_str and "SELECT nps_score" in stmt_str:
+            return MockResult([(10,), (9,), (8,), (7,), (6,), (5,)])
+        if "FROM surveys s" in stmt_str and "WHERE s.id = :sid" in stmt_str:
+            sid = (params or {}).get("sid", "survey-1")
+            if sid == "nonexistent":
+                return MockResult([])
+            return MockResult([{
+                "id": sid,
+                "tenant_id": "test-tenant",
+                "customer_id": "test-customer",
+                "job_id": "test-job",
+                "technician_id": "test-tech",
+                "status": "sent",
+                "sent_at": "2026-10-01T10:00:00",
+                "expires_at": "2026-10-08T10:00:00",
+                "nps_score": 9,
+                "comments": "Great service!",
+                "responded_at": "2026-10-02T12:00:00",
+                "customer_name": "Test Customer"
+            }])
+        if "FROM surveys s" in stmt_str:
+            return MockResult([{
+                "id": "survey-1",
+                "customer_id": "cust-1",
+                "job_id": "job-1",
+                "technician_id": "tech-1",
+                "status": "sent",
+                "sent_at": "2026-10-01T10:00:00",
+                "expires_at": "2026-10-08T10:00:00",
+                "nps_score": 10,
+                "comments": "Superb work!",
+                "responded_at": "2026-10-02T12:00:00",
+                "customer_name": "Alice Smith"
+            }])
+
+        return MockResult([])
+
+    async def commit(self):
+        self.committed = True
+
+    async def rollback(self):
+        self.rolled_back = True
+
+    async def refresh(self, obj):
+        pass
+
+    def add(self, obj):
+        self.added.append(obj)
+
+    async def close(self):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        pass
+
+
+@pytest.fixture
+def mock_db_session():
+    """Provides a fresh MockAsyncSession instance."""
+    return MockAsyncSession()
+
+
+@pytest.fixture(autouse=True)
+def override_db(mock_db_session):
+    """
+    Autouse fixture that overrides get_db in FastAPI app.main
+    and patches AsyncSessionLocal across modules to use the mock session.
+    """
+    async def _mock_get_db():
+        yield mock_db_session
+
+    app.dependency_overrides[get_db] = _mock_get_db
+
+    patches = [
+        patch("app.core.database.AsyncSessionLocal", side_effect=lambda: mock_db_session),
+        patch("app.main.AsyncSessionLocal", side_effect=lambda: mock_db_session),
+        patch("app.core.audit_middleware.AsyncSessionLocal", side_effect=lambda: mock_db_session),
+        patch("app.core.usage_metering.AsyncSessionLocal", side_effect=lambda: mock_db_session),
+    ]
+
+    for p in patches:
+        p.start()
+
+    yield mock_db_session
+
+    for p in patches:
+        p.stop()
+
+    app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture
+def client():
+    """TestClient fixture with dependency overrides applied."""
+    with TestClient(app) as test_client:
+        yield test_client
