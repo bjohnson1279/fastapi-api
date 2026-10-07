@@ -20,5 +20,9 @@ class JobResponse(JobBase):
     status: JobStatus
     created_at: datetime
     updated_at: Optional[datetime] = None
+    actual_arrival: Optional[datetime] = None
+    actual_departure: Optional[datetime] = None
+    drive_time_minutes: Optional[int] = None
+    on_site_time_minutes: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)

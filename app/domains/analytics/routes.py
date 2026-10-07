@@ -2,7 +2,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from app.core.database import get_db
-from app.models.all_models import ServiceContract, ContractCadence, Commission, Job, JobStatus, Technician, User, Invoice, Payment
+from app.models.all_models import ServiceContract, ContractCadence, Commission, Job, JobStatus, Technician, User, Invoice, Payment, Customer
+from fastapi.responses import StreamingResponse
+import io
+import csv
+from reportlab.pdfgen import canvas
 
 router = APIRouter()
 
@@ -117,3 +121,130 @@ async def recalculate_pest_risks(db: AsyncSession = Depends(get_db)):
     points = await PestRiskService.get_heatmap_data(default_tenant_id, db)
     return {"success": True, "count": len(points), "records": points}
 
+
+@router.get("/labor-costs")
+async def get_labor_costs(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(
+            Technician.id,
+            User.email,
+            func.sum(Job.on_site_time_minutes).label("total_on_site_minutes"),
+            func.sum(Job.drive_time_minutes).label("total_drive_minutes"),
+            func.count(Job.id).label("jobs_count")
+        )
+        .join(User, Technician.user_id == User.id)
+        .join(Job, Job.technician_id == Technician.id)
+        .where(Job.status == JobStatus.completed)
+        .where(Job.on_site_time_minutes.isnot(None))
+        .group_by(Technician.id, User.email)
+    )
+    
+    labor_analytics = []
+    for row in result.all():
+        labor_analytics.append({
+            "technician": row[1],
+            "totalOnSiteMinutes": int(row[2] or 0),
+            "totalDriveMinutes": int(row[3] or 0),
+            "jobsCount": int(row[4] or 0)
+        })
+    return labor_analytics
+
+
+@router.get("/reports/export")
+async def export_report(format: str = 'csv', type: str = 'revenue', db: AsyncSession = Depends(get_db)):
+    from app.models.all_models import ChemicalApplicationLog, InventoryItem
+    data = []
+    
+    if type == 'productivity':
+        result = await db.execute(
+            select(Job, Technician, User)
+            .join(Technician, Job.technician_id == Technician.id)
+            .join(User, Technician.user_id == User.id)
+            .where(Job.status == JobStatus.completed)
+        )
+        stats = {}
+        for row in result.all():
+            job, tech, user = row
+            email = user.email
+            if email not in stats:
+                stats[email] = {"Technician": email, "Completed": 0, "TotalOnSiteMinutes": 0}
+            stats[email]["Completed"] += 1
+            stats[email]["TotalOnSiteMinutes"] += job.on_site_time_minutes or 0
+        data = list(stats.values())
+
+    elif type == 'revenue':
+        result = await db.execute(
+            select(Invoice, Job, Customer)
+            .outerjoin(Job, Invoice.job_id == Job.id)
+            .outerjoin(Customer, Job.customer_id == Customer.id)
+        )
+        for row in result.all():
+            inv, job, cust = row
+            data.append({
+                "InvoiceID": str(inv.id),
+                "Status": inv.status,
+                "Customer": cust.name if cust else 'Unknown',
+                "Amount": float(inv.total_amount)
+            })
+
+    elif type == 'chemicals':
+        result = await db.execute(
+            select(ChemicalApplicationLog, InventoryItem, Job, Customer)
+            .outerjoin(InventoryItem, ChemicalApplicationLog.inventory_item_id == InventoryItem.id)
+            .outerjoin(Job, ChemicalApplicationLog.job_id == Job.id)
+            .outerjoin(Customer, Job.customer_id == Customer.id)
+        )
+        for row in result.all():
+            log, item, job, cust = row
+            data.append({
+                "Chemical": item.name if item else log.chemical_name,
+                "Quantity": float(log.quantity_used),
+                "Unit": log.unit,
+                "Customer": cust.name if cust else 'Unknown'
+            })
+    else:
+        return {"error": "Unsupported report type. Use revenue, productivity, or chemicals."}
+
+    if not data:
+        data = [{"Message": "No data available for this report type."}]
+
+    if format == 'csv':
+        output = io.StringIO()
+        writer = csv.DictWriter(output, fieldnames=data[0].keys())
+        writer.writeheader()
+        writer.writerows(data)
+        
+        output.seek(0)
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename={type}-report.csv"}
+        )
+        
+    elif format == 'pdf':
+        output = io.BytesIO()
+        p = canvas.Canvas(output)
+        p.setFont("Helvetica-Bold", 20)
+        p.drawString(100, 800, f"{type.upper()} REPORT")
+        
+        p.setFont("Helvetica", 10)
+        y = 750
+        for item in data:
+            import json
+            text = json.dumps(item)
+            p.drawString(100, y, text[:120])
+            y -= 20
+            if y < 50:
+                p.showPage()
+                p.setFont("Helvetica", 10)
+                y = 800
+                
+        p.save()
+        output.seek(0)
+        return StreamingResponse(
+            output,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename={type}-report.pdf"}
+        )
+    
+    return {"error": "Unsupported format"}

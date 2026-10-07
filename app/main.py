@@ -78,17 +78,28 @@ async def process_notification_queue():
 scheduler = AsyncIOScheduler()
 
 
+from app.domains.comms.pre_visit_cron import generate_pre_visit_notifications
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler.add_job(process_notification_queue, 'interval', minutes=1, id='notification_processor')
     scheduler.add_job(calculate_nightly_health_scores, 'cron', hour=0, minute=0, id='health_score_processor')
     scheduler.add_job(calculate_daily_job_generation, 'cron', hour=0, minute=0, id='job_generation_processor')
+    scheduler.add_job(generate_pre_visit_notifications, 'cron', minute=0, id='pre_visit_notification_generator')
     scheduler.start()
     yield
     scheduler.shutdown()
 
 
-app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    description="API documentation for Servicing CRM operations (Dispatch, Finance, etc.)",
+    version="1.0.0",
+    openapi_url="/api/openapi.json",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    lifespan=lifespan
+)
 
 from app.core.rate_limiter import limiter, RateLimitExceeded, _rate_limit_exceeded_handler
 from app.core.usage_metering import UsageMeteringMiddleware
