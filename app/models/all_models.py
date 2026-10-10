@@ -79,6 +79,9 @@ class ErpProvider(str, enum.Enum):
 # ── Models ──
 class Tenant(Base):
     __tablename__ = 'tenants'
+    callbacks_enabled = Column(Boolean, default=False, nullable=False)
+    callback_hourly_labor_rate = Column(Numeric(10, 2))
+    callback_timezone = Column(String(80), default='UTC', nullable=False)
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(255), nullable=False)
     business_hours = Column(JSONB)
@@ -177,6 +180,7 @@ class Property(Base):
 
 class ServiceContract(Base):
     __tablename__ = 'service_contracts'
+    warranty_policy_id = Column(UUID(as_uuid=True))
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id'), nullable=False)
     customer_id = Column(UUID(as_uuid=True), ForeignKey('customers.id'), nullable=False)
@@ -196,6 +200,10 @@ class ServiceContract(Base):
 
 class Job(Base):
     __tablename__ = 'jobs'
+    warranty_policy_id = Column(UUID(as_uuid=True))
+    source_job_id = Column(UUID(as_uuid=True))
+    purpose = Column(String(20), default='standard', nullable=False)
+    billing_disposition = Column(String(20), default='standard', nullable=False)
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(UUID(as_uuid=True), ForeignKey('tenants.id'), nullable=False)
     customer_id = Column(UUID(as_uuid=True), ForeignKey('customers.id'), nullable=False)
