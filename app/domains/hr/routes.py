@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Request, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -14,11 +14,11 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 @router.get("/staff")
-async def get_staff(db: AsyncSession = Depends(get_db)):
+async def get_staff(request: Request, db: AsyncSession = Depends(get_db)):
     internal_roles = [UserRole.SUPER_ADMIN, UserRole.DISPATCHER, UserRole.TECHNICIAN,
                       UserRole.DOOR_TO_DOOR_SALES, UserRole.CUSTOMER_SERVICE_REP, UserRole.MANAGER]
     result = await db.execute(
-        select(User).where(User.role.in_(internal_roles)).options(
+        select(User).where(User.role.in_(internal_roles), User.tenant_id == request.state.tenant_id).options(
             selectinload(User.certifications).selectinload(EmployeeCertification.course),
             selectinload(User.commissions),
         )
@@ -40,8 +40,8 @@ async def get_staff(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/courses")
-async def get_courses(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(TrainingCourse))
+async def get_courses(request: Request, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(TrainingCourse).where(TrainingCourse.tenant_id == request.state.tenant_id))
     courses = result.scalars().all()
     return [
         {"id": str(c.id), "title": c.title, "description": c.description, "isMandatory": c.is_mandatory, "validityMonths": c.validity_months}
@@ -50,7 +50,11 @@ async def get_courses(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/certifications")
-async def assign_certification(user_id: str = Form(...), course_id: str = Form(...), db: AsyncSession = Depends(get_db)):
+async def assign_certification(request: Request, user_id: str = Form(...), course_id: str = Form(...), db: AsyncSession = Depends(get_db)):
+    user = (await db.execute(select(User.id).where(User.id == user_id, User.tenant_id == request.state.tenant_id))).scalar_one_or_none()
+    course = (await db.execute(select(TrainingCourse.id).where(TrainingCourse.id == course_id, TrainingCourse.tenant_id == request.state.tenant_id))).scalar_one_or_none()
+    if not user or not course:
+        raise HTTPException(404, 'User or course not found')
     cert = EmployeeCertification(
         user_id=user_id,
         course_id=course_id,
@@ -64,9 +68,9 @@ async def assign_certification(user_id: str = Form(...), course_id: str = Form(.
 
 
 @router.get("/onboarding/{user_id}/tasks")
-async def get_onboarding_tasks(user_id: str, db: AsyncSession = Depends(get_db)):
+async def get_onboarding_tasks(user_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
-        select(EmployeeOnboardingTask).where(EmployeeOnboardingTask.user_id == user_id).options(
+        select(EmployeeOnboardingTask).where(EmployeeOnboardingTask.user_id == user_id, EmployeeOnboardingTask.user.has(User.tenant_id == request.state.tenant_id)).options(
             selectinload(EmployeeOnboardingTask.checklist),
             selectinload(EmployeeOnboardingTask.documents),
         )
@@ -87,12 +91,18 @@ async def get_onboarding_tasks(user_id: str, db: AsyncSession = Depends(get_db))
 
 @router.post("/onboarding/upload")
 async def upload_document(
+    request: Request,
     user_id: str = Form(...),
     task_id: str = Form(None),
     document_type: str = Form(...),
     document: UploadFile = File(...),
     db: AsyncSession = Depends(get_db)
 ):
+    owner = (await db.execute(select(User.id).where(User.id == user_id, User.tenant_id == request.state.tenant_id))).scalar_one_or_none()
+    if not owner:
+        raise HTTPException(404, 'User not found')
+    if task_id and not (await db.execute(select(EmployeeOnboardingTask.id).where(EmployeeOnboardingTask.id == task_id, EmployeeOnboardingTask.user_id == user_id))).scalar_one_or_none():
+        raise HTTPException(404, 'Task not found')
     filename = f"{uuid.uuid4()}{os.path.splitext(document.filename or '')[1]}"
     filepath = os.path.join(UPLOAD_DIR, filename)
     content = await document.read()

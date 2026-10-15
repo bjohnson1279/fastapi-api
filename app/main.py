@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +23,12 @@ from app.domains.crm.routes_surveys import router as survey_router
 from app.domains.crm.routes_booking import router as booking_router
 from app.domains.crm import routes_contracts as contracts
 from app.domains.crm import routes_callbacks as callbacks
+from app.domains.crm import routes_inspections as inspections
+from app.domains.crm import routes_devices as devices
+from app.domains.crm import routes_recurring as recurring
+from app.domains.crm import routes_profitability as profitability
+from app.domains.crm import routes_commercial as commercial
+from app.domains.crm import routes_catalog as catalog
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
@@ -83,13 +90,19 @@ from app.domains.comms.pre_visit_cron import generate_pre_visit_notifications
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler.add_job(process_notification_queue, 'interval', minutes=1, id='notification_processor')
-    scheduler.add_job(calculate_nightly_health_scores, 'cron', hour=0, minute=0, id='health_score_processor')
-    scheduler.add_job(calculate_daily_job_generation, 'cron', hour=0, minute=0, id='job_generation_processor')
-    scheduler.add_job(generate_pre_visit_notifications, 'cron', minute=0, id='pre_visit_notification_generator')
-    scheduler.start()
-    yield
-    scheduler.shutdown()
+    enabled = os.getenv('ENABLE_BACKGROUND_JOBS', 'true').lower() == 'true'
+    if enabled:
+        scheduler.add_job(process_notification_queue, 'interval', minutes=1, id='notification_processor')
+        scheduler.add_job(calculate_nightly_health_scores, 'cron', hour=0, minute=0, id='health_score_processor')
+        scheduler.add_job(calculate_daily_job_generation, 'cron', hour=0, minute=0, id='job_generation_processor')
+        scheduler.add_job(generate_pre_visit_notifications, 'cron', minute=0, id='pre_visit_notification_generator')
+        scheduler.start()
+    try:
+        yield
+    finally:
+        if enabled:
+            scheduler.shutdown()
+
 
 
 app = FastAPI(
@@ -131,6 +144,12 @@ async def health_check():
 app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["jobs"])
 app.include_router(contracts.router, prefix="/api/v1/contracts", tags=["contracts"])
 app.include_router(callbacks.router, prefix="/api/v1/callbacks", tags=["callbacks"])
+app.include_router(inspections.router, prefix="/api/v1/inspections", tags=["inspections"])
+app.include_router(devices.router, prefix="/api/v1/devices", tags=["devices"])
+app.include_router(catalog.router, prefix="/api/v1/catalog", tags=["catalog"])
+app.include_router(recurring.router, prefix='/api/v1/recurring', tags=['recurring'])
+app.include_router(profitability.router, prefix='/api/v1/profitability', tags=['profitability'])
+app.include_router(commercial.router, prefix='/api/v1/commercial', tags=['commercial'])
 app.include_router(customers.router, prefix="/api/v1/customers", tags=["customers"])
 app.include_router(survey_router, prefix="/api/v1/surveys", tags=["surveys"])
 app.include_router(booking_router, prefix="/api/v1/booking", tags=["booking"])
@@ -167,3 +186,7 @@ app.include_router(events.router, prefix="/api/events", tags=["events"])
 
 # Live Chat
 app.include_router(chat.router, prefix="/api/v1")
+
+from app.core.auth import AuthenticationMiddleware, router as auth_router
+app.include_router(auth_router, prefix='/api/v1/auth', tags=['authentication'])
+app.add_middleware(AuthenticationMiddleware)

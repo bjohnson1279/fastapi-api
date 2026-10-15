@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
@@ -9,9 +9,9 @@ router = APIRouter()
 
 
 @router.get("/")
-async def get_customers(db: AsyncSession = Depends(get_db)):
+async def get_customers(request: Request, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
-        select(Customer).options(
+        select(Customer).where(Customer.user.has(User.tenant_id == request.state.tenant_id)).options(
             selectinload(Customer.user),
             selectinload(Customer.properties)
         )
@@ -30,9 +30,9 @@ async def get_customers(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{customer_id}")
-async def get_customer_360(customer_id: str, db: AsyncSession = Depends(get_db)):
+async def get_customer_360(customer_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
-        select(Customer).where(Customer.id == customer_id).options(
+        select(Customer).where(Customer.id == customer_id, Customer.user.has(User.tenant_id == request.state.tenant_id)).options(
             selectinload(Customer.user),
             selectinload(Customer.properties),
             selectinload(Customer.contracts),
@@ -45,7 +45,7 @@ async def get_customer_360(customer_id: str, db: AsyncSession = Depends(get_db))
     )
     c = result.scalars().first()
     if not c:
-        return {"error": "Customer not found"}, 404
+        raise HTTPException(404, 'Customer not found')
 
     timeline = []
     for log in (c.contact_logs or []):

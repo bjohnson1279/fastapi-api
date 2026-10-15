@@ -174,5 +174,10 @@ def override_db(mock_db_session):
 @pytest.fixture
 def client():
     """TestClient fixture with dependency overrides applied."""
-    with TestClient(app) as test_client:
-        yield test_client
+    # Legacy handler tests isolate domain behavior from authentication. Session
+    # security tests construct their own clients and exercise the real middleware.
+    from unittest.mock import AsyncMock
+    actor = {'id':'11111111-1111-4111-8111-111111111111', 'tenantId':'22222222-2222-4222-8222-222222222222', 'role':'MANAGER', 'email':'test@example.invalid'}
+    with patch('app.core.auth.authenticate', AsyncMock(return_value=actor)):
+        with TestClient(app) as test_client:
+            yield test_client

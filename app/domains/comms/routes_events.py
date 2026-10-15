@@ -7,11 +7,19 @@ router = APIRouter()
 
 @router.get("/")
 async def get_events(request: Request):
-    q = event_bus.subscribe()
+    q = event_bus.subscribe(request.state.tenant_id)
     
     async def event_generator():
         try:
+            deadline = asyncio.get_running_loop().time() + 60
             while True:
+                if asyncio.get_running_loop().time() >= deadline:
+                    from app.core.auth import authenticate
+                    try:
+                        await authenticate(request.headers.get('authorization'))
+                    except Exception:
+                        break
+                    deadline = asyncio.get_running_loop().time() + 60
                 if await request.is_disconnected():
                     break
                 

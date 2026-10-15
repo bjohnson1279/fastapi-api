@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Header
+from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request
 from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
 from pydantic import BaseModel
@@ -18,7 +18,6 @@ from app.domains.comms.event_bus import event_bus
 
 router = APIRouter(prefix="/comms/chat", tags=["Communications - Live Chat"])
 
-DEFAULT_TENANT_ID = uuid.UUID("3fa85f64-5717-4562-b3fc-2c963f66afa6")
 
 
 # ── Pydantic Schemas ──
@@ -57,11 +56,11 @@ def get_conversations(
     status: Optional[str] = None,
     customer_id: Optional[uuid.UUID] = None,
     assigned_csr_id: Optional[uuid.UUID] = None,
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """List conversations for tenant with customer info, unread count, and latest message."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
 
     query = db.query(ChatConversation).filter(ChatConversation.tenant_id == tenant_id)
 
@@ -126,11 +125,11 @@ def get_conversations(
 @router.get("/conversations/{conversation_id}")
 def get_conversation(
     conversation_id: uuid.UUID,
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """Get single conversation with full message history, marking customer messages as read."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
 
     conv = db.query(ChatConversation).filter(
         ChatConversation.id == conversation_id,
@@ -195,13 +194,13 @@ def get_conversation(
 @router.post("/conversations")
 async def create_conversation(
     req: CreateConversationRequest,
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """Start a new chat conversation and optionally send initial message with contact_logs persistence."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
 
-    customer = db.query(Customer).filter(Customer.id == req.customer_id).first()
+    customer = db.query(Customer).filter(Customer.id == req.customer_id, Customer.user.has(User.tenant_id == tenant_id)).first()
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
@@ -254,7 +253,7 @@ async def create_conversation(
         await event_bus.broadcast("chat_message", {
             "conversationId": str(conv.id),
             "message": created_msg_dict
-        })
+        }, str(tenant_id))
 
     db.commit()
     db.refresh(conv)
@@ -269,7 +268,7 @@ async def create_conversation(
         "initialMessage": created_msg_dict
     }
 
-    await event_bus.broadcast("conversation_created", {"conversation": conv_dict})
+    await event_bus.broadcast("conversation_created", {"conversation": conv_dict}, str(tenant_id))
 
     return conv_dict
 
@@ -278,11 +277,11 @@ async def create_conversation(
 async def send_message(
     conversation_id: uuid.UUID,
     req: SendMessageRequest,
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """Send a message, write to contact_logs, and broadcast SSE event."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
 
     conv = db.query(ChatConversation).filter(
         ChatConversation.id == conversation_id,
@@ -314,7 +313,7 @@ async def send_message(
     conv.last_message_at = datetime.utcnow()
     conv.status = "OPEN" if conv.status == "RESOLVED" else new_status
     if req.sender_type == "CSR" and req.sender_id and not conv.assigned_csr_id:
-        conv.assigned_csr_id = req.sender_id
+        conv.assigned_csr_id = uuid.UUID(request.state.user_id)
 
     # 3. Persist to contact_logs
     contact_log = ContactLog(
@@ -351,7 +350,7 @@ async def send_message(
     await event_bus.broadcast("chat_message", {
         "conversationId": str(conversation_id),
         "message": msg_dict
-    })
+    }, str(tenant_id))
 
     return msg_dict
 
@@ -360,11 +359,11 @@ async def send_message(
 async def update_conversation(
     conversation_id: uuid.UUID,
     req: UpdateConversationRequest,
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """Update status or assigned CSR for a conversation."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
 
     conv = db.query(ChatConversation).filter(
         ChatConversation.id == conversation_id,
@@ -377,6 +376,8 @@ async def update_conversation(
     if req.status:
         conv.status = req.status
     if req.assigned_csr_id is not None:
+        if not db.query(User).filter(User.id == req.assigned_csr_id, User.tenant_id == tenant_id, User.role.in_(['SUPER_ADMIN','MANAGER','CUSTOMER_SERVICE_REP'])).first():
+            raise HTTPException(404, 'Assignee not found')
         conv.assigned_csr_id = req.assigned_csr_id
     if req.subject:
         conv.subject = req.subject
@@ -391,18 +392,18 @@ async def update_conversation(
         "assigned_csr_id": str(conv.assigned_csr_id) if conv.assigned_csr_id else None,
         "subject": conv.subject
     }
-    await event_bus.broadcast("conversation_updated", {"conversation": conv_dict})
+    await event_bus.broadcast("conversation_updated", {"conversation": conv_dict}, str(tenant_id))
 
     return conv_dict
 
 
 @router.get("/canned-responses")
 def get_canned_responses(
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """List canned responses for quick CSR replies."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
     responses = db.query(CannedResponse).filter(
         CannedResponse.tenant_id == tenant_id
     ).order_by(CannedResponse.shortcut.asc()).all()
@@ -422,11 +423,11 @@ def get_canned_responses(
 @router.post("/canned-responses")
 def create_canned_response(
     req: CreateCannedResponseRequest,
-    x_tenant_id: Optional[str] = Header(None),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """Create a new canned response template."""
-    tenant_id = uuid.UUID(x_tenant_id) if x_tenant_id else DEFAULT_TENANT_ID
+    tenant_id = uuid.UUID(request.state.tenant_id)
 
     shortcut = req.shortcut if req.shortcut.startswith("/") else f"/{req.shortcut}"
     canned = CannedResponse(

@@ -1,92 +1,60 @@
-from fastapi import APIRouter, Depends, HTTPException
+"""Authenticated adapters for the shared transactional job policy."""
+import json
+from datetime import datetime, timedelta
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timezone
-from sqlalchemy.future import select
-from sqlalchemy.orm import selectinload
-from typing import List
-
 from app.core.database import get_db
-from app.models.all_models import Job
-from app.schemas.job import JobCreate, JobResponse
+from app.domains.crm.routes_callbacks import callback_actor
 
 router = APIRouter()
 
-@router.get("/", response_model=List[JobResponse])
-async def list_jobs(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Job))
-    jobs = result.scalars().all()
-    return jobs
+async def job_command(request: Request, db: AsyncSession, action: str, body: dict):
+    tenant, actor = callback_actor(request.headers.get('authorization'))
+    aliases = {'jobIds':'job_ids','jobId':'job_id','startLat':'start_lat','startLng':'start_lng','tenantId':'tenant_id','customerId':'customer_id','propertyId':'property_id','technicianId':'technician_id','scheduledStart':'scheduled_start','scheduledEnd':'scheduled_end','contractId':'contract_id'}
+    body = {aliases.get(k,k):v for k,v in body.items()}
+    try:
+        value = (await db.execute(text('SELECT job_api(:action, CAST(:tenant AS uuid), CAST(:actor AS uuid), CAST(:body AS jsonb))'), dict(action=action,tenant=tenant,actor=actor,body=json.dumps(body)))).scalar_one()
+        await db.commit()
+        return value
+    except Exception as exc:
+        await db.rollback()
+        original = getattr(exc,'orig',exc)
+        code = getattr(original,'sqlstate',None) or getattr(getattr(original,'__cause__',None),'sqlstate',None)
+        status = {'P0400':400,'P0401':401,'P0403':403,'P0404':404,'P0409':409,'22P02':400,'22007':400,'23502':400,'23514':400}.get(code,500)
+        raise HTTPException(status, 'Job operation failed' if status==500 else 'Job request denied or invalid') from None
 
-@router.get("/calendar")
-async def get_jobs_calendar(customer_id: str = None, db: AsyncSession = Depends(get_db)):
-    query = select(Job).where(Job.scheduled_start.isnot(None))
-    if customer_id:
-        query = query.where(Job.customer_id == customer_id)
-        
-    result = await db.execute(
-        query.options(selectinload(Job.customer), selectinload(Job.property))
-    )
-    jobs = result.scalars().all()
-    calendar_events = []
-    for job in jobs:
-        color = '#3b82f6'
-        if job.status == 'completed' or job.status == 'invoiced': color = '#10b981'
-        if job.status == 'in_progress': color = '#f59e0b'
-        if job.status == 'cancelled': color = '#ef4444'
-        
-        # calculate end time (1 hr by default if not set)
-        end_time = job.scheduled_end
-        if not end_time and job.scheduled_start:
-            import datetime
-            end_time = job.scheduled_start + datetime.timedelta(hours=1)
-            
-        calendar_events.append({
-            "id": str(job.id),
-            "title": f"{job.customer.name} - {job.property.address}",
-            "start": job.scheduled_start,
-            "end": end_time,
-            "status": job.status,
-            "color": color
-        })
-    return calendar_events
+async def payload(request: Request):
+    try:
+        value = await request.json()
+        if not isinstance(value,dict): raise ValueError()
+        return value
+    except ValueError:
+        raise HTTPException(400,'Object required') from None
 
-@router.post("/", response_model=JobResponse, status_code=201)
-async def create_job(job_in: JobCreate, db: AsyncSession = Depends(get_db)):
-    new_job = Job(**job_in.model_dump())
-    db.add(new_job)
-    await db.commit()
-    await db.refresh(new_job)
-    await db.refresh(new_job)
-    return new_job
+@router.get('/')
+async def list_jobs(request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'list',dict(request.query_params))
 
-@router.post("/{job_id}/clock-in", response_model=JobResponse)
-async def clock_in_job(job_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Job).where(Job.id == job_id))
-    job = result.scalars().first()
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
-    
-    job.actual_arrival = datetime.now(timezone.utc)
-    job.status = 'in_progress'
-    await db.commit()
-    await db.refresh(job)
-    return job
+@router.get('/calendar')
+async def get_jobs_calendar(request: Request, db: AsyncSession = Depends(get_db)):
+    jobs = await job_command(request,db,'list',dict(request.query_params))
+    return [dict(id=j['id'],title=j['customer']['name']+' - '+j['property']['address'],start=j['scheduled_start'],
+        end=j['scheduled_end'] or (datetime.fromisoformat(j['scheduled_start'].replace('Z','+00:00'))+timedelta(hours=1)).isoformat(),
+        status=j['status'],color={'completed':'#10b981','invoiced':'#10b981','in_progress':'#f59e0b','cancelled':'#ef4444'}.get(j['status'],'#3b82f6')) for j in jobs if j['scheduled_start']]
 
-@router.post("/{job_id}/clock-out", response_model=JobResponse)
-async def clock_out_job(job_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Job).where(Job.id == job_id))
-    job = result.scalars().first()
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
-    
-    job.actual_departure = datetime.now(timezone.utc)
-    if job.actual_arrival:
-        arr = job.actual_arrival.replace(tzinfo=timezone.utc) if job.actual_arrival.tzinfo is None else job.actual_arrival
-        dep = job.actual_departure.replace(tzinfo=timezone.utc) if job.actual_departure.tzinfo is None else job.actual_departure
-        diff = dep - arr
-        job.on_site_time_minutes = int(diff.total_seconds() / 60)
+@router.post('/',status_code=201)
+async def create_job(request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'create',await payload(request))
 
-    job.status = 'completed'
-    await db.commit()
-    await db.refresh(job)
-    return job
+@router.patch('/{job_id}')
+async def update_job(job_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'update',{**await payload(request),'id':job_id})
+
+@router.post('/{job_id}/clock-in')
+async def clock_in_job(job_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'clock_in',{'id':job_id})
+
+@router.post('/{job_id}/clock-out')
+async def clock_out_job(job_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'clock_out',{'id':job_id})
