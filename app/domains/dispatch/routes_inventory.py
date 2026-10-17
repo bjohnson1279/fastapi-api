@@ -5,21 +5,23 @@ from uuid import UUID
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from app.core.database import get_db
+from app.core.database import get_db, in_async_session, current_tenant_id
 from app.models.all_models import InventoryItem, PurchaseOrder, ChemicalApplicationLog, Job, Technician
 from app.schemas.inventory import InventoryItemCreate, InventoryItem as InventoryItemSchema
 
 router = APIRouter()
 
 def get_current_tenant_id():
-    return "00000000-0000-0000-0000-000000000000"
+    return current_tenant_id()
 
 @router.get("/items", response_model=List[InventoryItemSchema])
+@in_async_session
 def read_inventory_items(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     items = db.query(InventoryItem).offset(skip).limit(limit).all()
     return items
 
 @router.post("/items", response_model=InventoryItemSchema, status_code=201)
+@in_async_session
 def create_inventory_item(item: InventoryItemCreate, db: Session = Depends(get_db)):
     db_item = InventoryItem(**item.dict(), tenant_id=get_current_tenant_id())
     db.add(db_item)
@@ -28,6 +30,7 @@ def create_inventory_item(item: InventoryItemCreate, db: Session = Depends(get_d
     return db_item
 
 @router.patch("/items/{id}/quantity")
+@in_async_session
 def update_inventory_quantity(id: UUID, payload: dict, db: Session = Depends(get_db)):
     delta = int(payload.get("quantityDelta", 0))
     item = db.query(InventoryItem).filter(InventoryItem.id == id).first()
@@ -39,10 +42,12 @@ def update_inventory_quantity(id: UUID, payload: dict, db: Session = Depends(get
     return item
 
 @router.get("/orders")
+@in_async_session
 def get_purchase_orders(db: Session = Depends(get_db)):
     return db.query(PurchaseOrder).order_by(PurchaseOrder.created_at.desc()).all()
 
 @router.post("/orders", status_code=201)
+@in_async_session
 def create_purchase_order(payload: dict, db: Session = Depends(get_db)):
     po = PurchaseOrder(
         tenant_id=get_current_tenant_id(),
@@ -57,6 +62,7 @@ def create_purchase_order(payload: dict, db: Session = Depends(get_db)):
 
 # Chemical Application Tracking & Inventory Deduction
 @router.post("/chemical-logs", status_code=201)
+@in_async_session
 def record_chemical_application(payload: dict, db: Session = Depends(get_db)):
     try:
         job_id = payload.get("jobId")
@@ -151,6 +157,7 @@ def record_chemical_application(payload: dict, db: Session = Depends(get_db)):
 
 # EPA Compliance Report
 @router.get("/epa-report")
+@in_async_session
 def get_epa_compliance_report(
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),

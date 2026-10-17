@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from app.core.database import AsyncSessionLocal
+from app.core.database import AsyncSessionLocal, worker_job, verify_database_roles, DatabaseContextMiddleware
 from sqlalchemy import select, update
 from datetime import datetime
 
@@ -90,12 +90,13 @@ from app.domains.comms.pre_visit_cron import generate_pre_visit_notifications
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await verify_database_roles()
     enabled = os.getenv('ENABLE_BACKGROUND_JOBS', 'true').lower() == 'true'
     if enabled:
-        scheduler.add_job(process_notification_queue, 'interval', minutes=1, id='notification_processor')
-        scheduler.add_job(calculate_nightly_health_scores, 'cron', hour=0, minute=0, id='health_score_processor')
-        scheduler.add_job(calculate_daily_job_generation, 'cron', hour=0, minute=0, id='job_generation_processor')
-        scheduler.add_job(generate_pre_visit_notifications, 'cron', minute=0, id='pre_visit_notification_generator')
+        scheduler.add_job(worker_job(process_notification_queue), 'interval', minutes=1, id='notification_processor')
+        scheduler.add_job(worker_job(calculate_nightly_health_scores), 'cron', hour=0, minute=0, id='health_score_processor')
+        scheduler.add_job(worker_job(calculate_daily_job_generation), 'cron', hour=0, minute=0, id='job_generation_processor')
+        scheduler.add_job(worker_job(generate_pre_visit_notifications), 'cron', minute=0, id='pre_visit_notification_generator')
         scheduler.start()
     try:
         yield
@@ -127,6 +128,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Page-Limit","X-Has-More","X-Next-Cursor"],
 )
 
 app.add_middleware(UsageMeteringMiddleware)
@@ -190,3 +192,5 @@ app.include_router(chat.router, prefix="/api/v1")
 from app.core.auth import AuthenticationMiddleware, router as auth_router
 app.include_router(auth_router, prefix='/api/v1/auth', tags=['authentication'])
 app.add_middleware(AuthenticationMiddleware)
+
+app.add_middleware(DatabaseContextMiddleware)

@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from datetime import datetime
 import uuid
 
-from app.core.database import get_db
+from app.core.database import get_db, in_async_session, current_tenant_id
 from app.models.all_models import Territory, DoNotKnockRecord, CanvassPin, User
 
 router = APIRouter(prefix="/api/v1/sales/territories", tags=["Sales Territories"])
@@ -40,6 +40,7 @@ class DoNotKnockCreate(BaseModel):
 
 
 @router.get("")
+@in_async_session
 def get_territories(db: Session = Depends(get_db)):
     territories = db.query(Territory).options(
         joinedload(Territory.assigned_rep),
@@ -88,6 +89,7 @@ def get_territories(db: Session = Depends(get_db)):
 
 
 @router.get("/compliance/do-not-knock")
+@in_async_session
 def get_do_not_knock(db: Session = Depends(get_db)):
     records = db.query(DoNotKnockRecord).options(joinedload(DoNotKnockRecord.territory)).order_by(DoNotKnockRecord.created_at.desc()).all()
     return [{
@@ -104,9 +106,9 @@ def get_do_not_knock(db: Session = Depends(get_db)):
 
 
 @router.post("/compliance/do-not-knock", status_code=201)
+@in_async_session
 def create_do_not_knock(data: DoNotKnockCreate, db: Session = Depends(get_db)):
-    tenant = db.query(User).first()
-    tenant_id = tenant.tenant_id if tenant else uuid.UUID("00000000-0000-0000-0000-000000000000")
+    tenant_id = uuid.UUID(current_tenant_id())
 
     record = DoNotKnockRecord(
         tenant_id=tenant_id,
@@ -125,6 +127,7 @@ def create_do_not_knock(data: DoNotKnockCreate, db: Session = Depends(get_db)):
 
 
 @router.delete("/compliance/do-not-knock/{id}")
+@in_async_session
 def delete_do_not_knock(id: uuid.UUID, db: Session = Depends(get_db)):
     record = db.query(DoNotKnockRecord).filter(DoNotKnockRecord.id == id).first()
     if not record:
@@ -135,6 +138,7 @@ def delete_do_not_knock(id: uuid.UUID, db: Session = Depends(get_db)):
 
 
 @router.get("/{id}")
+@in_async_session
 def get_territory(id: uuid.UUID, db: Session = Depends(get_db)):
     territory = db.query(Territory).options(
         joinedload(Territory.assigned_rep),
@@ -173,9 +177,9 @@ def get_territory(id: uuid.UUID, db: Session = Depends(get_db)):
 
 
 @router.post("", status_code=201)
+@in_async_session
 def create_territory(data: TerritoryCreate, db: Session = Depends(get_db)):
-    tenant = db.query(User).first()
-    tenant_id = tenant.tenant_id if tenant else uuid.UUID("00000000-0000-0000-0000-000000000000")
+    tenant_id = uuid.UUID(current_tenant_id())
 
     territory = Territory(
         tenant_id=tenant_id,
@@ -196,6 +200,7 @@ def create_territory(data: TerritoryCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/{id}")
+@in_async_session
 def update_territory(id: uuid.UUID, data: TerritoryUpdate, db: Session = Depends(get_db)):
     territory = db.query(Territory).filter(Territory.id == id).first()
     if not territory:
@@ -223,6 +228,7 @@ def update_territory(id: uuid.UUID, data: TerritoryUpdate, db: Session = Depends
 
 
 @router.delete("/{id}")
+@in_async_session
 def delete_territory(id: uuid.UUID, db: Session = Depends(get_db)):
     territory = db.query(Territory).filter(Territory.id == id).first()
     if not territory:
@@ -233,6 +239,7 @@ def delete_territory(id: uuid.UUID, db: Session = Depends(get_db)):
 
 
 @router.get("/{id}/analytics")
+@in_async_session
 def get_territory_analytics(id: uuid.UUID, db: Session = Depends(get_db)):
     territory = db.query(Territory).options(
         joinedload(Territory.assigned_rep),

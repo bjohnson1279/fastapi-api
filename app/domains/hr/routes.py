@@ -9,7 +9,7 @@ import os, uuid
 
 router = APIRouter()
 
-UPLOAD_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'uploads')
+UPLOAD_DIR = os.path.join(os.getcwd(), 'uploads', 'onboarding')
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
@@ -127,3 +127,21 @@ async def upload_document(
     await db.commit()
     await db.refresh(doc)
     return {"success": True, "documentId": str(doc.id)}
+
+
+@router.get('/documents/{document_id}/download')
+async def download_document(document_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    from pathlib import Path
+    from fastapi.responses import FileResponse
+    try:
+        identity = uuid.UUID(document_id)
+    except ValueError:
+        raise HTTPException(404, 'Document not found') from None
+    doc = (await db.execute(select(EmployeeDocument).where(EmployeeDocument.id == identity, EmployeeDocument.user.has(User.tenant_id == request.state.tenant_id)))).scalars().first()
+    if not doc:
+        raise HTTPException(404, 'Document not found')
+    path = Path(doc.file_path).resolve()
+    roots = [Path(UPLOAD_DIR).resolve(), (Path(__file__).resolve().parents[2] / 'uploads').resolve()]
+    if not any(path.is_relative_to(root) and path != root for root in roots) or not path.is_file():
+        raise HTTPException(404, 'Document not found')
+    return FileResponse(path, filename=path.name, media_type='application/octet-stream', headers={'Cache-Control':'no-store'})

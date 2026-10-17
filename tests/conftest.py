@@ -3,6 +3,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 
 # 1. Override DATABASE_URL to avoid connecting to postgres:5432
+os.environ["DATABASE_ISOLATION_REQUIRED"] = "false"
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 
 from app.core.config import settings

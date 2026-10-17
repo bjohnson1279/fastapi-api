@@ -6,15 +6,16 @@ import uuid
 import os
 from reportlab.pdfgen import canvas
 
-from app.core.database import get_db
+from app.core.database import get_db, in_async_session, current_tenant_id
 from app.models.all_models import ServiceAgreement, ServiceContract, Job, ContractCadence, JobStatus
 
 router = APIRouter(prefix="/agreements", tags=["Agreements"])
 
 @router.post("/")
-async def generate_agreement(tenant_id: uuid.UUID, customer_id: uuid.UUID, property_id: uuid.UUID, cadence: str, start_date: datetime, recurring_amount: float, db: Session = Depends(get_db)):
+@in_async_session
+def generate_agreement(tenant_id: uuid.UUID, customer_id: uuid.UUID, property_id: uuid.UUID, cadence: str, start_date: datetime, recurring_amount: float, db: Session = Depends(get_db)):
     agreement = ServiceAgreement(
-        tenant_id=tenant_id,
+        tenant_id=uuid.UUID(current_tenant_id()),
         customer_id=customer_id,
         property_id=property_id,
         cadence=cadence,
@@ -28,7 +29,8 @@ async def generate_agreement(tenant_id: uuid.UUID, customer_id: uuid.UUID, prope
     return agreement
 
 @router.post("/{agreement_id}/sign")
-async def sign_agreement(agreement_id: uuid.UUID, signature_data: dict, db: Session = Depends(get_db)):
+@in_async_session
+def sign_agreement(agreement_id: uuid.UUID, signature_data: dict, db: Session = Depends(get_db)):
     agreement = db.query(ServiceAgreement).filter(ServiceAgreement.id == agreement_id).first()
     if not agreement:
         raise HTTPException(status_code=404, detail="Agreement not found")
@@ -75,7 +77,8 @@ async def sign_agreement(agreement_id: uuid.UUID, signature_data: dict, db: Sess
     return {"message": "Agreement signed and processed", "agreement_id": agreement.id}
 
 @router.get("/{agreement_id}/download")
-async def download_agreement(agreement_id: uuid.UUID, db: Session = Depends(get_db)):
+@in_async_session
+def download_agreement(agreement_id: uuid.UUID, db: Session = Depends(get_db)):
     from fastapi.responses import FileResponse
     agreement = db.query(ServiceAgreement).filter(ServiceAgreement.id == agreement_id).first()
     if not agreement or not agreement.pdf_path or not os.path.exists(agreement.pdf_path):

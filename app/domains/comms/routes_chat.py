@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from datetime import datetime
 import uuid
 
-from app.core.database import get_db
+from app.core.database import get_db, in_async_session, current_tenant_id
 from app.models.all_models import (
     ChatConversation,
     ChatMessage,
@@ -52,6 +52,7 @@ class CreateCannedResponseRequest(BaseModel):
 # ── Route Handlers ──
 
 @router.get("/conversations")
+@in_async_session
 def get_conversations(
     status: Optional[str] = None,
     customer_id: Optional[uuid.UUID] = None,
@@ -123,6 +124,7 @@ def get_conversations(
 
 
 @router.get("/conversations/{conversation_id}")
+@in_async_session
 def get_conversation(
     conversation_id: uuid.UUID,
     request: Request = None,
@@ -192,7 +194,8 @@ def get_conversation(
 
 
 @router.post("/conversations")
-async def create_conversation(
+@in_async_session
+def create_conversation(
     req: CreateConversationRequest,
     request: Request = None,
     db: Session = Depends(get_db)
@@ -250,7 +253,7 @@ async def create_conversation(
             "created_at": msg.created_at.isoformat() if msg.created_at else None
         }
 
-        await event_bus.broadcast("chat_message", {
+        event_bus.broadcast_sync("chat_message", {
             "conversationId": str(conv.id),
             "message": created_msg_dict
         }, str(tenant_id))
@@ -268,13 +271,14 @@ async def create_conversation(
         "initialMessage": created_msg_dict
     }
 
-    await event_bus.broadcast("conversation_created", {"conversation": conv_dict}, str(tenant_id))
+    event_bus.broadcast_sync("conversation_created", {"conversation": conv_dict}, str(tenant_id))
 
     return conv_dict
 
 
 @router.post("/conversations/{conversation_id}/messages")
-async def send_message(
+@in_async_session
+def send_message(
     conversation_id: uuid.UUID,
     req: SendMessageRequest,
     request: Request = None,
@@ -301,7 +305,7 @@ async def send_message(
         tenant_id=tenant_id,
         conversation_id=conversation_id,
         sender_type=req.sender_type or "CSR",
-        sender_id=req.sender_id,
+        sender_id=uuid.UUID(request.state.user_id) if req.sender_type == "CSR" else None,
         sender_name=sender_name,
         message_text=req.message_text.strip(),
         is_read=False
@@ -347,7 +351,7 @@ async def send_message(
         "createdAt": msg.created_at.isoformat() if msg.created_at else None
     }
 
-    await event_bus.broadcast("chat_message", {
+    event_bus.broadcast_sync("chat_message", {
         "conversationId": str(conversation_id),
         "message": msg_dict
     }, str(tenant_id))
@@ -356,7 +360,8 @@ async def send_message(
 
 
 @router.patch("/conversations/{conversation_id}")
-async def update_conversation(
+@in_async_session
+def update_conversation(
     conversation_id: uuid.UUID,
     req: UpdateConversationRequest,
     request: Request = None,
@@ -392,12 +397,13 @@ async def update_conversation(
         "assigned_csr_id": str(conv.assigned_csr_id) if conv.assigned_csr_id else None,
         "subject": conv.subject
     }
-    await event_bus.broadcast("conversation_updated", {"conversation": conv_dict}, str(tenant_id))
+    event_bus.broadcast_sync("conversation_updated", {"conversation": conv_dict}, str(tenant_id))
 
     return conv_dict
 
 
 @router.get("/canned-responses")
+@in_async_session
 def get_canned_responses(
     request: Request = None,
     db: Session = Depends(get_db)
@@ -421,6 +427,7 @@ def get_canned_responses(
 
 
 @router.post("/canned-responses")
+@in_async_session
 def create_canned_response(
     req: CreateCannedResponseRequest,
     request: Request = None,

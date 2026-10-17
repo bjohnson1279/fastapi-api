@@ -16,6 +16,9 @@ class EventBus:
         self._queues.pop(q, None)
 
     async def broadcast(self, event_type, payload, tenant_id=None):
+        self.broadcast_sync(event_type, payload, tenant_id)
+
+    def broadcast_sync(self, event_type, payload, tenant_id=None):
         if not tenant_id:
             return
         message = f"event: {event_type}\ndata: {json.dumps(payload)}\n\n"

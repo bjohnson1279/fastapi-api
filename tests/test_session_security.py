@@ -24,7 +24,7 @@ async def test_stored_actor_rejects_changed_role_or_tenant(monkeypatch):
         result=MagicMock(); result.mappings.return_value.first.return_value=dict(id=ACTOR['id'],tenant_id=tenant,role=role,email=ACTOR['email'])
         session=AsyncMock(); session.execute.return_value=result
         factory=MagicMock(); factory.return_value.__aenter__=AsyncMock(return_value=session)
-        with patch('app.core.auth.AsyncSessionLocal',factory):
+        with patch('app.core.auth.AuthSessionLocal',factory):
             with pytest.raises(Exception) as error: await authenticate(token())
             assert error.value.status_code == 401
 

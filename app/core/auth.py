@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import text
-from app.core.database import AsyncSessionLocal
+from app.core.database import AuthSessionLocal, request_actor
 from app.domains.crm.routes_callbacks import callback_actor
 
 STAFF = {'SUPER_ADMIN', 'MANAGER', 'DISPATCHER', 'CUSTOMER_SERVICE_REP', 'DOOR_TO_DOOR_SALES'}
@@ -19,7 +19,7 @@ router = APIRouter()
 async def authenticate(authorization):
     tenant, identity = callback_actor(authorization)
     claims = json.loads(base64.urlsafe_b64decode(authorization[7:].split('.')[1] + '==='))
-    async with AsyncSessionLocal() as db:
+    async with AuthSessionLocal() as db:
         row = (await db.execute(text('SELECT id, tenant_id, role, email FROM users WHERE id = CAST(:id AS uuid)'), {'id': identity})).mappings().first()
     if not row or str(row['tenant_id']) != tenant or row['role'] != claims.get('role'):
         raise HTTPException(401, 'Session is no longer valid')
@@ -44,7 +44,11 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         roles = {'SUPER_ADMIN', 'MANAGER'} if re.match(r'^/api/v1/(hr|finance|inventory|marketing|quotes|invoices|payments|commissions|expenses|accounting)(/|$)', path) else STAFF
         if not canonical and actor['role'] not in roles:
             return JSONResponse({'error': 'Insufficient permissions'}, status_code=403)
-        return await call_next(request)
+        token = request_actor.set(actor)
+        try:
+            return await call_next(request)
+        finally:
+            request_actor.reset(token)
 
 @router.get('/me')
 async def me(request: Request):
@@ -87,7 +91,7 @@ async def login(request: Request):
         raise HTTPException(400, 'Invalid JSON') from None
     if not isinstance(body, dict) or not isinstance(body.get('email'), str) or not isinstance(body.get('password'), str) or len(body['email']) > 255 or len(body['password']) > 1024:
         raise HTTPException(400, 'Email and password are required')
-    async with AsyncSessionLocal() as db:
+    async with AuthSessionLocal() as db:
         row = (await db.execute(text('SELECT id,tenant_id,role,email,password_hash FROM users WHERE email = :email'), {'email': body['email'].strip().lower()})).mappings().first()
         dummy = 'pbkdf2_sha256:600000:' + '0'*32 + ':' + '0'*64
         import asyncio

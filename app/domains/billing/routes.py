@@ -4,7 +4,7 @@ from typing import List, Dict, Any
 from uuid import UUID
 from datetime import datetime
 
-from app.core.database import get_db
+from app.core.database import get_db, in_async_session, current_tenant_id
 from app.models.all_models import Quote, Payment, ErpSyncLog, QuoteStatus, PaymentStatus, ErpProvider
 from app.schemas.finance import (
     QuoteCreate, QuoteResponse, PaymentCreate, PaymentResponse, ErpSyncRequest, ErpSyncResponse
@@ -19,6 +19,7 @@ except ImportError:
 router = APIRouter(prefix="/finance", tags=["Finance"])
 
 @router.get("/report")
+@in_async_session
 def get_financial_report(db: Session = Depends(get_db)):
     try:
         contracts = db.query(ServiceContract).filter(ServiceContract.status == 'active').all()
@@ -51,11 +52,13 @@ def get_financial_report(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/invoices")
+@in_async_session
 def get_invoices(db: Session = Depends(get_db)):
     # simplified representation
     return db.query(Invoice).order_by(Invoice.created_at.desc()).all()
 
 @router.post("/invoices", status_code=201)
+@in_async_session
 def create_invoice(invoice_data: dict, db: Session = Depends(get_db)):
     try:
         invoice = Invoice(job_id=invoice_data['jobId'], total_amount=invoice_data['totalAmount'], status='unpaid')
@@ -73,6 +76,7 @@ def create_invoice(invoice_data: dict, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.patch("/invoices/{id}/status")
+@in_async_session
 def mark_invoice_paid(id: UUID, db: Session = Depends(get_db)):
     invoice = db.query(Invoice).filter(Invoice.id == id).first()
     if not invoice:
@@ -84,10 +88,12 @@ def mark_invoice_paid(id: UUID, db: Session = Depends(get_db)):
     return invoice
 
 @router.get("/quotes", response_model=List[QuoteResponse])
+@in_async_session
 def get_quotes(db: Session = Depends(get_db)):
     return db.query(Quote).all()
 
 @router.post("/quotes", response_model=QuoteResponse, status_code=201)
+@in_async_session
 def create_quote(quote: QuoteCreate, db: Session = Depends(get_db)):
     db_quote = Quote(
         customer_id=quote.customer_id,
@@ -101,6 +107,7 @@ def create_quote(quote: QuoteCreate, db: Session = Depends(get_db)):
     return db_quote
 
 @router.patch("/quotes/{quote_id}/accept", response_model=QuoteResponse)
+@in_async_session
 def accept_quote(quote_id: UUID, db: Session = Depends(get_db)):
     db_quote = db.query(Quote).filter(Quote.id == quote_id).first()
     if not db_quote:
@@ -112,6 +119,7 @@ def accept_quote(quote_id: UUID, db: Session = Depends(get_db)):
     return db_quote
 
 @router.post("/payments", response_model=PaymentResponse, status_code=201)
+@in_async_session
 def record_payment(payment: PaymentCreate, db: Session = Depends(get_db)):
     db_payment = Payment(
         invoice_id=payment.invoice_id,
@@ -133,6 +141,7 @@ def record_payment(payment: PaymentCreate, db: Session = Depends(get_db)):
     return db_payment
 
 @router.post("/integrations/erp/sync", response_model=ErpSyncResponse)
+@in_async_session
 def trigger_erp_sync(sync_req: ErpSyncRequest, db: Session = Depends(get_db)):
     db_log = ErpSyncLog(
         provider=ErpProvider[sync_req.provider],

@@ -180,6 +180,26 @@
         "api_usage_metrics_tenant_id_endpoint_method_date_key": "CREATE UNIQUE INDEX api_usage_metrics_tenant_id_endpoint_method_date_key ON public.api_usage_metrics USING btree (tenant_id, endpoint, method, date)",
         "idx_api_usage_date": "CREATE INDEX idx_api_usage_date ON public.api_usage_metrics USING btree (date)",
         "idx_api_usage_tenant": "CREATE INDEX idx_api_usage_tenant ON public.api_usage_metrics USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('api_usage_metrics'::text, to_jsonb(api_usage_metrics.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.api_usage_metrics FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "audit_logs": {
@@ -289,6 +309,26 @@
         "idx_audit_logs_actor": "CREATE INDEX idx_audit_logs_actor ON public.audit_logs USING btree (actor_id)",
         "idx_audit_logs_entity": "CREATE INDEX idx_audit_logs_entity ON public.audit_logs USING btree (entity_type, entity_id)",
         "idx_audit_logs_tenant": "CREATE INDEX idx_audit_logs_tenant ON public.audit_logs USING btree (tenant_id, created_at DESC)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('audit_logs'::text, to_jsonb(audit_logs.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "automated_followups": {
@@ -397,6 +437,26 @@
         "idx_automated_followups_customer": "CREATE INDEX idx_automated_followups_customer ON public.automated_followups USING btree (customer_id)",
         "idx_automated_followups_scheduled": "CREATE INDEX idx_automated_followups_scheduled ON public.automated_followups USING btree (scheduled_date)",
         "idx_automated_followups_tenant_status": "CREATE INDEX idx_automated_followups_tenant_status ON public.automated_followups USING btree (tenant_id, sent_status)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('automated_followups'::text, to_jsonb(automated_followups.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.automated_followups FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "callback_attachments": {
@@ -500,6 +560,26 @@
         "callback_attachments_case": "CREATE INDEX callback_attachments_case ON public.callback_attachments USING btree (callback_id)",
         "callback_attachments_pkey": "CREATE UNIQUE INDEX callback_attachments_pkey ON public.callback_attachments USING btree (id)",
         "callback_attachments_tenant_idx": "CREATE INDEX callback_attachments_tenant_idx ON public.callback_attachments USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('callback_attachments'::text, to_jsonb(callback_attachments.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.callback_attachments FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "callback_events": {
@@ -592,6 +672,30 @@
         "callback_events_case": "CREATE INDEX callback_events_case ON public.callback_events USING btree (callback_id, created_at)",
         "callback_events_pkey": "CREATE UNIQUE INDEX callback_events_pkey ON public.callback_events USING btree (id)",
         "callback_events_tenant_idx": "CREATE INDEX callback_events_tenant_idx ON public.callback_events USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('callback_events'::text, to_jsonb(callback_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "callback_events_immutable": {
+          "definition": "CREATE TRIGGER callback_events_immutable BEFORE DELETE OR UPDATE ON public.callback_events FOR EACH ROW EXECUTE FUNCTION callback_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.callback_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "callback_visits": {
@@ -777,6 +881,26 @@
         "callback_visits_job_id_key": "CREATE UNIQUE INDEX callback_visits_job_id_key ON public.callback_visits USING btree (job_id)",
         "callback_visits_pkey": "CREATE UNIQUE INDEX callback_visits_pkey ON public.callback_visits USING btree (id)",
         "callback_visits_tenant_idx": "CREATE INDEX callback_visits_tenant_idx ON public.callback_visits USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('callback_visits'::text, to_jsonb(callback_visits.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.callback_visits FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "campaigns": {
@@ -856,6 +980,26 @@
       "indexes": {
         "campaigns_pkey": "CREATE UNIQUE INDEX campaigns_pkey ON public.campaigns USING btree (id)",
         "idx_campaigns_tenant": "CREATE INDEX idx_campaigns_tenant ON public.campaigns USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('campaigns'::text, to_jsonb(campaigns.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.campaigns FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "canned_responses": {
@@ -925,6 +1069,26 @@
       "indexes": {
         "canned_responses_pkey": "CREATE UNIQUE INDEX canned_responses_pkey ON public.canned_responses USING btree (id)",
         "idx_canned_responses_tenant": "CREATE INDEX idx_canned_responses_tenant ON public.canned_responses USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('canned_responses'::text, to_jsonb(canned_responses.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.canned_responses FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "canvass_pins": {
@@ -1048,6 +1212,26 @@
         "idx_canvass_pins_status": "CREATE INDEX idx_canvass_pins_status ON public.canvass_pins USING btree (status)",
         "idx_canvass_pins_tenant": "CREATE INDEX idx_canvass_pins_tenant ON public.canvass_pins USING btree (tenant_id)",
         "idx_canvass_pins_territory": "CREATE INDEX idx_canvass_pins_territory ON public.canvass_pins USING btree (territory_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('canvass_pins'::text, to_jsonb(canvass_pins.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.canvass_pins FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "catalog_documents": {
@@ -1195,6 +1379,30 @@
         "catalog_document_version": "CREATE INDEX catalog_document_version ON public.catalog_documents USING btree (product_id, revision, id)",
         "catalog_documents_pkey": "CREATE UNIQUE INDEX catalog_documents_pkey ON public.catalog_documents USING btree (id)",
         "catalog_documents_uploaded_by_idx": "CREATE INDEX catalog_documents_uploaded_by_idx ON public.catalog_documents USING btree (uploaded_by)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('catalog_documents'::text, to_jsonb(catalog_documents.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM users tenant_parent\n  WHERE (tenant_parent.id = catalog_documents.uploaded_by)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "catalog_document_guard": {
+          "definition": "CREATE TRIGGER catalog_document_guard BEFORE INSERT OR DELETE OR UPDATE ON public.catalog_documents FOR EACH ROW EXECUTE FUNCTION catalog_document_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.catalog_documents FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "catalog_events": {
@@ -1283,6 +1491,30 @@
         "catalog_event_history": "CREATE INDEX catalog_event_history ON public.catalog_events USING btree (product_id, created_at, id)",
         "catalog_events_actor_idx": "CREATE INDEX catalog_events_actor_idx ON public.catalog_events USING btree (actor_id)",
         "catalog_events_pkey": "CREATE UNIQUE INDEX catalog_events_pkey ON public.catalog_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('catalog_events'::text, to_jsonb(catalog_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM catalog_products tenant_parent\n  WHERE (tenant_parent.id = catalog_events.product_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "catalog_event_guard": {
+          "definition": "CREATE TRIGGER catalog_event_guard BEFORE DELETE OR UPDATE ON public.catalog_events FOR EACH ROW EXECUTE FUNCTION catalog_history_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.catalog_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "catalog_products": {
@@ -1362,6 +1594,30 @@
         "catalog_products_pkey": "CREATE UNIQUE INDEX catalog_products_pkey ON public.catalog_products USING btree (id)",
         "catalog_products_tenant_id_code_key": "CREATE UNIQUE INDEX catalog_products_tenant_id_code_key ON public.catalog_products USING btree (tenant_id, code)",
         "catalog_products_tenant_id_id_key": "CREATE UNIQUE INDEX catalog_products_tenant_id_id_key ON public.catalog_products USING btree (tenant_id, id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('catalog_products'::text, to_jsonb(catalog_products.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "catalog_product_guard": {
+          "definition": "CREATE TRIGGER catalog_product_guard BEFORE DELETE OR UPDATE ON public.catalog_products FOR EACH ROW EXECUTE FUNCTION catalog_history_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.catalog_products FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "catalog_requests": {
@@ -1456,6 +1712,26 @@
         "catalog_requests_actor_idx": "CREATE INDEX catalog_requests_actor_idx ON public.catalog_requests USING btree (actor_id)",
         "catalog_requests_pkey": "CREATE UNIQUE INDEX catalog_requests_pkey ON public.catalog_requests USING btree (tenant_id, actor_id, action, request_key)",
         "catalog_requests_product_idx": "CREATE INDEX catalog_requests_product_idx ON public.catalog_requests USING btree (product_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('catalog_requests'::text, to_jsonb(catalog_requests.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.catalog_requests FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "catalog_versions": {
@@ -1577,6 +1853,30 @@
         "catalog_open_version": "CREATE UNIQUE INDEX catalog_open_version ON public.catalog_versions USING btree (product_id) WHERE ((status)::text = ANY ((ARRAY['draft'::character varying, 'in_review'::character varying])::text[]))",
         "catalog_versions_pkey": "CREATE UNIQUE INDEX catalog_versions_pkey ON public.catalog_versions USING btree (product_id, revision)",
         "catalog_versions_verified_by_idx": "CREATE INDEX catalog_versions_verified_by_idx ON public.catalog_versions USING btree (verified_by)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('catalog_versions'::text, to_jsonb(catalog_versions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM catalog_products tenant_parent\n  WHERE (tenant_parent.id = catalog_versions.product_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "catalog_version_guard": {
+          "definition": "CREATE TRIGGER catalog_version_guard BEFORE DELETE OR UPDATE ON public.catalog_versions FOR EACH ROW EXECUTE FUNCTION catalog_version_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.catalog_versions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "chat_conversations": {
@@ -1685,6 +1985,26 @@
         "idx_chat_conversations_customer": "CREATE INDEX idx_chat_conversations_customer ON public.chat_conversations USING btree (customer_id)",
         "idx_chat_conversations_status": "CREATE INDEX idx_chat_conversations_status ON public.chat_conversations USING btree (status)",
         "idx_chat_conversations_tenant": "CREATE INDEX idx_chat_conversations_tenant ON public.chat_conversations USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('chat_conversations'::text, to_jsonb(chat_conversations.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.chat_conversations FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "chat_messages": {
@@ -1778,6 +2098,26 @@
         "chat_messages_pkey": "CREATE UNIQUE INDEX chat_messages_pkey ON public.chat_messages USING btree (id)",
         "idx_chat_messages_conversation": "CREATE INDEX idx_chat_messages_conversation ON public.chat_messages USING btree (conversation_id)",
         "idx_chat_messages_tenant": "CREATE INDEX idx_chat_messages_tenant ON public.chat_messages USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('chat_messages'::text, to_jsonb(chat_messages.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.chat_messages FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "chemical_application_logs": {
@@ -1901,6 +2241,26 @@
         "idx_chem_logs_item": "CREATE INDEX idx_chem_logs_item ON public.chemical_application_logs USING btree (inventory_item_id)",
         "idx_chem_logs_job": "CREATE INDEX idx_chem_logs_job ON public.chemical_application_logs USING btree (job_id)",
         "idx_chemical_app_logs_technician": "CREATE INDEX idx_chemical_app_logs_technician ON public.chemical_application_logs USING btree (technician_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('chemical_application_logs'::text, to_jsonb(chemical_application_logs.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM jobs tenant_parent\n  WHERE (tenant_parent.id = chemical_application_logs.job_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.chemical_application_logs FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "commercial_accounts": {
@@ -2030,6 +2390,34 @@
         "commercial_accounts_pkey": "CREATE UNIQUE INDEX commercial_accounts_pkey ON public.commercial_accounts USING btree (id)",
         "commercial_accounts_tenant_id_code_key": "CREATE UNIQUE INDEX commercial_accounts_tenant_id_code_key ON public.commercial_accounts USING btree (tenant_id, code)",
         "commercial_accounts_tenant_id_id_key": "CREATE UNIQUE INDEX commercial_accounts_tenant_id_id_key ON public.commercial_accounts USING btree (tenant_id, id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('commercial_accounts'::text, to_jsonb(commercial_accounts.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "commercial_account_identity": {
+          "definition": "CREATE TRIGGER commercial_account_identity BEFORE DELETE OR UPDATE ON public.commercial_accounts FOR EACH ROW EXECUTE FUNCTION commercial_identity_guard()",
+          "enabled": "O"
+        },
+        "commercial_account_relationship": {
+          "definition": "CREATE TRIGGER commercial_account_relationship BEFORE INSERT ON public.commercial_accounts FOR EACH ROW EXECUTE FUNCTION commercial_relationship_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.commercial_accounts FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "commercial_contacts": {
@@ -2227,6 +2615,34 @@
         "commercial_contacts_source_phone_idx": "CREATE INDEX commercial_contacts_source_phone_idx ON public.commercial_contacts USING btree (source_phone_id)",
         "commercial_primary_account_contact": "CREATE UNIQUE INDEX commercial_primary_account_contact ON public.commercial_contacts USING btree (account_id, responsibility) WHERE (is_primary AND (state = 'active'::text) AND (site_id IS NULL))",
         "commercial_primary_site_contact": "CREATE UNIQUE INDEX commercial_primary_site_contact ON public.commercial_contacts USING btree (site_id, responsibility) WHERE (is_primary AND (state = 'active'::text) AND (site_id IS NOT NULL))"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('commercial_contacts'::text, to_jsonb(commercial_contacts.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "commercial_contact_identity": {
+          "definition": "CREATE TRIGGER commercial_contact_identity BEFORE DELETE OR UPDATE ON public.commercial_contacts FOR EACH ROW EXECUTE FUNCTION commercial_identity_guard()",
+          "enabled": "O"
+        },
+        "commercial_contact_relationship": {
+          "definition": "CREATE TRIGGER commercial_contact_relationship BEFORE INSERT ON public.commercial_contacts FOR EACH ROW EXECUTE FUNCTION commercial_relationship_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.commercial_contacts FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "commercial_events": {
@@ -2322,6 +2738,30 @@
         "commercial_event_history": "CREATE INDEX commercial_event_history ON public.commercial_events USING btree (tenant_id, account_id, created_at, id)",
         "commercial_events_actor_idx": "CREATE INDEX commercial_events_actor_idx ON public.commercial_events USING btree (actor_id)",
         "commercial_events_pkey": "CREATE UNIQUE INDEX commercial_events_pkey ON public.commercial_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('commercial_events'::text, to_jsonb(commercial_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "commercial_events_guard": {
+          "definition": "CREATE TRIGGER commercial_events_guard BEFORE DELETE OR UPDATE ON public.commercial_events FOR EACH ROW EXECUTE FUNCTION commercial_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.commercial_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "commercial_requests": {
@@ -2406,6 +2846,30 @@
       "indexes": {
         "commercial_requests_actor_idx": "CREATE INDEX commercial_requests_actor_idx ON public.commercial_requests USING btree (actor_id)",
         "commercial_requests_pkey": "CREATE UNIQUE INDEX commercial_requests_pkey ON public.commercial_requests USING btree (tenant_id, actor_id, request_key)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('commercial_requests'::text, to_jsonb(commercial_requests.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "commercial_requests_guard": {
+          "definition": "CREATE TRIGGER commercial_requests_guard BEFORE DELETE OR UPDATE ON public.commercial_requests FOR EACH ROW EXECUTE FUNCTION commercial_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.commercial_requests FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "commercial_sites": {
@@ -2567,6 +3031,34 @@
         "commercial_sites_customer_idx": "CREATE INDEX commercial_sites_customer_idx ON public.commercial_sites USING btree (customer_id)",
         "commercial_sites_pkey": "CREATE UNIQUE INDEX commercial_sites_pkey ON public.commercial_sites USING btree (id)",
         "commercial_sites_tenant_id_id_key": "CREATE UNIQUE INDEX commercial_sites_tenant_id_id_key ON public.commercial_sites USING btree (tenant_id, id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('commercial_sites'::text, to_jsonb(commercial_sites.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "commercial_site_identity": {
+          "definition": "CREATE TRIGGER commercial_site_identity BEFORE DELETE OR UPDATE ON public.commercial_sites FOR EACH ROW EXECUTE FUNCTION commercial_identity_guard()",
+          "enabled": "O"
+        },
+        "commercial_site_relationship": {
+          "definition": "CREATE TRIGGER commercial_site_relationship BEFORE INSERT ON public.commercial_sites FOR EACH ROW EXECUTE FUNCTION commercial_relationship_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.commercial_sites FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "commissions": {
@@ -2679,6 +3171,30 @@
         "idx_commissions_job": "CREATE INDEX idx_commissions_job ON public.commissions USING btree (job_id)",
         "idx_commissions_sales_rep": "CREATE INDEX idx_commissions_sales_rep ON public.commissions USING btree (sales_rep_id)",
         "idx_commissions_tenant": "CREATE INDEX idx_commissions_tenant ON public.commissions USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('commissions'::text, to_jsonb(commissions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "callback_commission_guard": {
+          "definition": "CREATE TRIGGER callback_commission_guard BEFORE INSERT OR UPDATE ON public.commissions FOR EACH ROW EXECUTE FUNCTION callback_commission_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.commissions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "contact_logs": {
@@ -2781,6 +3297,26 @@
         "idx_contact_logs_customer": "CREATE INDEX idx_contact_logs_customer ON public.contact_logs USING btree (customer_id)",
         "idx_contact_logs_tenant": "CREATE INDEX idx_contact_logs_tenant ON public.contact_logs USING btree (tenant_id)",
         "idx_contact_logs_user": "CREATE INDEX idx_contact_logs_user ON public.contact_logs USING btree (user_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('contact_logs'::text, to_jsonb(contact_logs.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.contact_logs FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "customer_emails": {
@@ -2840,6 +3376,26 @@
       "indexes": {
         "customer_emails_pkey": "CREATE UNIQUE INDEX customer_emails_pkey ON public.customer_emails USING btree (id)",
         "idx_customer_emails_customer": "CREATE INDEX idx_customer_emails_customer ON public.customer_emails USING btree (customer_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('customer_emails'::text, to_jsonb(customer_emails.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = customer_emails.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.customer_emails FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "customer_health_scores": {
@@ -2914,6 +3470,26 @@
       "indexes": {
         "customer_health_scores_pkey": "CREATE UNIQUE INDEX customer_health_scores_pkey ON public.customer_health_scores USING btree (id)",
         "idx_customer_health_scores_customer": "CREATE INDEX idx_customer_health_scores_customer ON public.customer_health_scores USING btree (customer_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('customer_health_scores'::text, to_jsonb(customer_health_scores.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = customer_health_scores.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.customer_health_scores FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "customer_phones": {
@@ -2983,6 +3559,26 @@
       "indexes": {
         "customer_phones_pkey": "CREATE UNIQUE INDEX customer_phones_pkey ON public.customer_phones USING btree (id)",
         "idx_customer_phones_customer": "CREATE INDEX idx_customer_phones_customer ON public.customer_phones USING btree (customer_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('customer_phones'::text, to_jsonb(customer_phones.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = customer_phones.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.customer_phones FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "customer_technician_restrictions": {
@@ -3069,6 +3665,26 @@
         "customer_technician_restrictions_pkey": "CREATE UNIQUE INDEX customer_technician_restrictions_pkey ON public.customer_technician_restrictions USING btree (id)",
         "idx_customer_tech_restr_customer": "CREATE INDEX idx_customer_tech_restr_customer ON public.customer_technician_restrictions USING btree (customer_id)",
         "idx_customer_tech_restr_technician": "CREATE INDEX idx_customer_tech_restr_technician ON public.customer_technician_restrictions USING btree (technician_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('customer_technician_restrictions'::text, to_jsonb(customer_technician_restrictions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = customer_technician_restrictions.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.customer_technician_restrictions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "customers": {
@@ -3138,6 +3754,26 @@
       "indexes": {
         "customers_pkey": "CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (id)",
         "idx_customers_user": "CREATE INDEX idx_customers_user ON public.customers USING btree (user_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('customers'::text, to_jsonb(customers.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM users tenant_parent\n  WHERE (tenant_parent.id = customers.user_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.customers FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "device_events": {
@@ -3240,6 +3876,30 @@
         "device_events_actor_idx": "CREATE INDEX device_events_actor_idx ON public.device_events USING btree (actor_id)",
         "device_events_job_idx": "CREATE INDEX device_events_job_idx ON public.device_events USING btree (job_id)",
         "device_events_pkey": "CREATE UNIQUE INDEX device_events_pkey ON public.device_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('device_events'::text, to_jsonb(device_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM property_devices tenant_parent\n  WHERE (tenant_parent.id = device_events.device_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "device_event_history": {
+          "definition": "CREATE TRIGGER device_event_history BEFORE DELETE OR UPDATE ON public.device_events FOR EACH ROW EXECUTE FUNCTION device_history_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.device_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "device_locations": {
@@ -3384,6 +4044,30 @@
         "device_locations_actor_idx": "CREATE INDEX device_locations_actor_idx ON public.device_locations USING btree (actor_id)",
         "device_locations_device_idx": "CREATE INDEX device_locations_device_idx ON public.device_locations USING btree (device_id)",
         "device_locations_pkey": "CREATE UNIQUE INDEX device_locations_pkey ON public.device_locations USING btree (device_id, version)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('device_locations'::text, to_jsonb(device_locations.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM property_devices tenant_parent\n  WHERE (tenant_parent.id = device_locations.device_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "device_location_history": {
+          "definition": "CREATE TRIGGER device_location_history BEFORE DELETE OR UPDATE ON public.device_locations FOR EACH ROW EXECUTE FUNCTION device_history_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.device_locations FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "device_requests": {
@@ -3478,6 +4162,26 @@
         "device_requests_actor_idx": "CREATE INDEX device_requests_actor_idx ON public.device_requests USING btree (actor_id)",
         "device_requests_device_idx": "CREATE INDEX device_requests_device_idx ON public.device_requests USING btree (device_id)",
         "device_requests_pkey": "CREATE UNIQUE INDEX device_requests_pkey ON public.device_requests USING btree (tenant_id, actor_id, action, request_key)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('device_requests'::text, to_jsonb(device_requests.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.device_requests FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "do_not_knock_records": {
@@ -3571,6 +4275,26 @@
         "do_not_knock_records_pkey": "CREATE UNIQUE INDEX do_not_knock_records_pkey ON public.do_not_knock_records USING btree (id)",
         "idx_dnk_tenant": "CREATE INDEX idx_dnk_tenant ON public.do_not_knock_records USING btree (tenant_id)",
         "idx_dnk_territory": "CREATE INDEX idx_dnk_territory ON public.do_not_knock_records USING btree (territory_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('do_not_knock_records'::text, to_jsonb(do_not_knock_records.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.do_not_knock_records FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "employee_certifications": {
@@ -3654,6 +4378,26 @@
         "employee_certifications_pkey": "CREATE UNIQUE INDEX employee_certifications_pkey ON public.employee_certifications USING btree (id)",
         "idx_employee_certifications_course": "CREATE INDEX idx_employee_certifications_course ON public.employee_certifications USING btree (course_id)",
         "idx_employee_certifications_user": "CREATE INDEX idx_employee_certifications_user ON public.employee_certifications USING btree (user_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('employee_certifications'::text, to_jsonb(employee_certifications.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM training_courses tenant_parent\n  WHERE (tenant_parent.id = employee_certifications.course_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.employee_certifications FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "employee_documents": {
@@ -3732,6 +4476,26 @@
         "employee_documents_pkey": "CREATE UNIQUE INDEX employee_documents_pkey ON public.employee_documents USING btree (id)",
         "idx_employee_documents_task": "CREATE INDEX idx_employee_documents_task ON public.employee_documents USING btree (task_id)",
         "idx_employee_documents_user": "CREATE INDEX idx_employee_documents_user ON public.employee_documents USING btree (user_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('employee_documents'::text, to_jsonb(employee_documents.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM users tenant_parent\n  WHERE (tenant_parent.id = employee_documents.user_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.employee_documents FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "employee_onboarding_tasks": {
@@ -3810,6 +4574,26 @@
         "employee_onboarding_tasks_pkey": "CREATE UNIQUE INDEX employee_onboarding_tasks_pkey ON public.employee_onboarding_tasks USING btree (id)",
         "idx_employee_onboarding_tasks_checklist": "CREATE INDEX idx_employee_onboarding_tasks_checklist ON public.employee_onboarding_tasks USING btree (checklist_id)",
         "idx_employee_onboarding_tasks_user": "CREATE INDEX idx_employee_onboarding_tasks_user ON public.employee_onboarding_tasks USING btree (user_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('employee_onboarding_tasks'::text, to_jsonb(employee_onboarding_tasks.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM onboarding_checklists tenant_parent\n  WHERE (tenant_parent.id = employee_onboarding_tasks.checklist_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.employee_onboarding_tasks FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "erp_sync_logs": {
@@ -3853,6 +4637,11 @@
           "default": "CURRENT_TIMESTAMP",
           "nullable": true,
           "type": "timestamp without time zone"
+        },
+        "tenant_id": {
+          "default": "app_private.verified_tenant()",
+          "nullable": true,
+          "type": "uuid"
         }
       },
       "constraints": {
@@ -3866,10 +4655,44 @@
           "on_update": " ",
           "target": null,
           "target_columns": null
+        },
+        "erp_sync_logs_tenant_id_fkey": {
+          "columns": [
+            "tenant_id"
+          ],
+          "definition": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "kind": "f",
+          "on_delete": "a",
+          "on_update": "a",
+          "target": "tenants",
+          "target_columns": [
+            "id"
+          ]
         }
       },
       "indexes": {
-        "erp_sync_logs_pkey": "CREATE UNIQUE INDEX erp_sync_logs_pkey ON public.erp_sync_logs USING btree (id)"
+        "erp_sync_logs_pkey": "CREATE UNIQUE INDEX erp_sync_logs_pkey ON public.erp_sync_logs USING btree (id)",
+        "erp_sync_logs_tenant_id_idx": "CREATE INDEX erp_sync_logs_tenant_id_idx ON public.erp_sync_logs USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('erp_sync_logs'::text, to_jsonb(erp_sync_logs.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.erp_sync_logs FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "inspection_attachments": {
@@ -3959,6 +4782,26 @@
       "indexes": {
         "inspection_attachments_actor_idx": "CREATE INDEX inspection_attachments_actor_idx ON public.inspection_attachments USING btree (actor_id)",
         "inspection_attachments_pkey": "CREATE UNIQUE INDEX inspection_attachments_pkey ON public.inspection_attachments USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('inspection_attachments'::text, to_jsonb(inspection_attachments.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM users tenant_parent\n  WHERE (tenant_parent.id = inspection_attachments.actor_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.inspection_attachments FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "inspection_events": {
@@ -4042,6 +4885,26 @@
         "inspection_events_actor_idx": "CREATE INDEX inspection_events_actor_idx ON public.inspection_events USING btree (actor_id)",
         "inspection_events_inspection_idx": "CREATE INDEX inspection_events_inspection_idx ON public.inspection_events USING btree (inspection_id)",
         "inspection_events_pkey": "CREATE UNIQUE INDEX inspection_events_pkey ON public.inspection_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('inspection_events'::text, to_jsonb(inspection_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM inspections tenant_parent\n  WHERE (tenant_parent.id = inspection_events.inspection_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.inspection_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "inspection_requests": {
@@ -4136,6 +4999,26 @@
         "inspection_requests_actor_idx": "CREATE INDEX inspection_requests_actor_idx ON public.inspection_requests USING btree (actor_id)",
         "inspection_requests_inspection_idx": "CREATE INDEX inspection_requests_inspection_idx ON public.inspection_requests USING btree (inspection_id)",
         "inspection_requests_pkey": "CREATE UNIQUE INDEX inspection_requests_pkey ON public.inspection_requests USING btree (tenant_id, actor_id, action, request_key)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('inspection_requests'::text, to_jsonb(inspection_requests.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.inspection_requests FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "inspection_revisions": {
@@ -4257,6 +5140,30 @@
         "inspection_revisions_pkey": "CREATE UNIQUE INDEX inspection_revisions_pkey ON public.inspection_revisions USING btree (inspection_id, revision)",
         "inspection_revisions_reviewed_by_idx": "CREATE INDEX inspection_revisions_reviewed_by_idx ON public.inspection_revisions USING btree (reviewed_by)",
         "inspection_revisions_submitted_by_idx": "CREATE INDEX inspection_revisions_submitted_by_idx ON public.inspection_revisions USING btree (submitted_by)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('inspection_revisions'::text, to_jsonb(inspection_revisions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM inspections tenant_parent\n  WHERE (tenant_parent.id = inspection_revisions.inspection_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "inspection_revision_guard": {
+          "definition": "CREATE TRIGGER inspection_revision_guard BEFORE DELETE OR UPDATE ON public.inspection_revisions FOR EACH ROW EXECUTE FUNCTION inspection_revision_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.inspection_revisions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "inspections": {
@@ -4418,6 +5325,26 @@
         "inspections_property_idx": "CREATE INDEX inspections_property_idx ON public.inspections USING btree (property_id)",
         "inspections_queue": "CREATE INDEX inspections_queue ON public.inspections USING btree (tenant_id, state, created_at, id)",
         "inspections_tenant_id_id_key": "CREATE UNIQUE INDEX inspections_tenant_id_id_key ON public.inspections USING btree (tenant_id, id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('inspections'::text, to_jsonb(inspections.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.inspections FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "internal_notes": {
@@ -4539,6 +5466,26 @@
         "idx_internal_notes_property": "CREATE INDEX idx_internal_notes_property ON public.internal_notes USING btree (property_id)",
         "idx_internal_notes_tenant": "CREATE INDEX idx_internal_notes_tenant ON public.internal_notes USING btree (tenant_id)",
         "internal_notes_pkey": "CREATE UNIQUE INDEX internal_notes_pkey ON public.internal_notes USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('internal_notes'::text, to_jsonb(internal_notes.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.internal_notes FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "inventory_items": {
@@ -4623,6 +5570,26 @@
       "indexes": {
         "idx_inventory_items_tenant": "CREATE INDEX idx_inventory_items_tenant ON public.inventory_items USING btree (tenant_id)",
         "inventory_items_pkey": "CREATE UNIQUE INDEX inventory_items_pkey ON public.inventory_items USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('inventory_items'::text, to_jsonb(inventory_items.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.inventory_items FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "invoices": {
@@ -4687,6 +5654,30 @@
       "indexes": {
         "idx_invoices_job": "CREATE INDEX idx_invoices_job ON public.invoices USING btree (job_id)",
         "invoices_pkey": "CREATE UNIQUE INDEX invoices_pkey ON public.invoices USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('invoices'::text, to_jsonb(invoices.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM jobs tenant_parent\n  WHERE (tenant_parent.id = invoices.job_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "callback_invoice_guard": {
+          "definition": "CREATE TRIGGER callback_invoice_guard BEFORE INSERT OR UPDATE ON public.invoices FOR EACH ROW EXECUTE FUNCTION callback_invoice_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.invoices FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "job_cost_entries": {
@@ -4974,6 +5965,34 @@
         "job_cost_entries_supersedes_id_key": "CREATE UNIQUE INDEX job_cost_entries_supersedes_id_key ON public.job_cost_entries USING btree (supersedes_id)",
         "job_cost_entries_supersedes_idx": "CREATE INDEX job_cost_entries_supersedes_idx ON public.job_cost_entries USING btree (supersedes_id)",
         "job_cost_report": "CREATE INDEX job_cost_report ON public.job_cost_entries USING btree (tenant_id, job_id, category, revision DESC)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('job_cost_entries'::text, to_jsonb(job_cost_entries.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "job_cost_entry_guard": {
+          "definition": "CREATE TRIGGER job_cost_entry_guard BEFORE DELETE OR UPDATE ON public.job_cost_entries FOR EACH ROW EXECUTE FUNCTION job_cost_immutable()",
+          "enabled": "O"
+        },
+        "job_cost_entry_insert_guard": {
+          "definition": "CREATE TRIGGER job_cost_entry_insert_guard BEFORE INSERT ON public.job_cost_entries FOR EACH ROW EXECUTE FUNCTION job_cost_entry_insert_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.job_cost_entries FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "job_cost_policies": {
@@ -5091,6 +6110,30 @@
         "job_cost_policies_actor_idx": "CREATE INDEX job_cost_policies_actor_idx ON public.job_cost_policies USING btree (actor_id)",
         "job_cost_policies_pkey": "CREATE UNIQUE INDEX job_cost_policies_pkey ON public.job_cost_policies USING btree (id)",
         "job_cost_policies_tenant_id_effective_from_revision_key": "CREATE UNIQUE INDEX job_cost_policies_tenant_id_effective_from_revision_key ON public.job_cost_policies USING btree (tenant_id, effective_from, revision)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('job_cost_policies'::text, to_jsonb(job_cost_policies.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "job_cost_policy_guard": {
+          "definition": "CREATE TRIGGER job_cost_policy_guard BEFORE DELETE OR UPDATE ON public.job_cost_policies FOR EACH ROW EXECUTE FUNCTION job_cost_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.job_cost_policies FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "job_cost_requests": {
@@ -5175,6 +6218,30 @@
       "indexes": {
         "job_cost_requests_actor_idx": "CREATE INDEX job_cost_requests_actor_idx ON public.job_cost_requests USING btree (actor_id)",
         "job_cost_requests_pkey": "CREATE UNIQUE INDEX job_cost_requests_pkey ON public.job_cost_requests USING btree (tenant_id, actor_id, request_key)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('job_cost_requests'::text, to_jsonb(job_cost_requests.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "job_cost_request_guard": {
+          "definition": "CREATE TRIGGER job_cost_request_guard BEFORE DELETE OR UPDATE ON public.job_cost_requests FOR EACH ROW EXECUTE FUNCTION job_cost_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.job_cost_requests FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "job_cost_settings_events": {
@@ -5247,6 +6314,30 @@
       "indexes": {
         "job_cost_settings_events_actor_idx": "CREATE INDEX job_cost_settings_events_actor_idx ON public.job_cost_settings_events USING btree (actor_id)",
         "job_cost_settings_events_pkey": "CREATE UNIQUE INDEX job_cost_settings_events_pkey ON public.job_cost_settings_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('job_cost_settings_events'::text, to_jsonb(job_cost_settings_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "job_cost_settings_guard": {
+          "definition": "CREATE TRIGGER job_cost_settings_guard BEFORE DELETE OR UPDATE ON public.job_cost_settings_events FOR EACH ROW EXECUTE FUNCTION job_cost_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.job_cost_settings_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "jobs": {
@@ -5502,7 +6593,36 @@
         "idx_jobs_tenant": "CREATE INDEX idx_jobs_tenant ON public.jobs USING btree (tenant_id)",
         "jobs_pkey": "CREATE UNIQUE INDEX jobs_pkey ON public.jobs USING btree (id)",
         "jobs_source_job_idx": "CREATE INDEX jobs_source_job_idx ON public.jobs USING btree (source_job_id)",
+        "jobs_tenant_page": "CREATE INDEX jobs_tenant_page ON public.jobs USING btree (tenant_id, COALESCE(scheduled_start, 'infinity'::timestamp with time zone), id)",
         "jobs_warranty_policy_idx": "CREATE INDEX jobs_warranty_policy_idx ON public.jobs USING btree (warranty_policy_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('jobs'::text, to_jsonb(jobs.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "callback_job_guard": {
+          "definition": "CREATE TRIGGER callback_job_guard BEFORE INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION callback_job_guard()",
+          "enabled": "O"
+        },
+        "inspection_completion_guard": {
+          "definition": "CREATE TRIGGER inspection_completion_guard BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION inspection_completion_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "notification_preferences": {
@@ -5609,6 +6729,26 @@
         "idx_notif_prefs_customer": "CREATE INDEX idx_notif_prefs_customer ON public.notification_preferences USING btree (customer_id)",
         "notification_preferences_customer_id_key": "CREATE UNIQUE INDEX notification_preferences_customer_id_key ON public.notification_preferences USING btree (customer_id)",
         "notification_preferences_pkey": "CREATE UNIQUE INDEX notification_preferences_pkey ON public.notification_preferences USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('notification_preferences'::text, to_jsonb(notification_preferences.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = notification_preferences.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.notification_preferences FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "notification_queue": {
@@ -5732,6 +6872,26 @@
         "idx_notification_queue_status": "CREATE INDEX idx_notification_queue_status ON public.notification_queue USING btree (status)",
         "idx_notification_queue_tenant": "CREATE INDEX idx_notification_queue_tenant ON public.notification_queue USING btree (tenant_id)",
         "notification_queue_pkey": "CREATE UNIQUE INDEX notification_queue_pkey ON public.notification_queue USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('notification_queue'::text, to_jsonb(notification_queue.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.notification_queue FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "notifications": {
@@ -5801,6 +6961,26 @@
       "indexes": {
         "idx_notifications_user": "CREATE INDEX idx_notifications_user ON public.notifications USING btree (user_id)",
         "notifications_pkey": "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('notifications'::text, to_jsonb(notifications.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM users tenant_parent\n  WHERE (tenant_parent.id = notifications.user_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.notifications FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "onboarding_checklists": {
@@ -5870,6 +7050,26 @@
       "indexes": {
         "idx_onboarding_checklists_tenant": "CREATE INDEX idx_onboarding_checklists_tenant ON public.onboarding_checklists USING btree (tenant_id)",
         "onboarding_checklists_pkey": "CREATE UNIQUE INDEX onboarding_checklists_pkey ON public.onboarding_checklists USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('onboarding_checklists'::text, to_jsonb(onboarding_checklists.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.onboarding_checklists FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "payments": {
@@ -5968,6 +7168,26 @@
         "idx_payments_customer": "CREATE INDEX idx_payments_customer ON public.payments USING btree (customer_id)",
         "idx_payments_invoice": "CREATE INDEX idx_payments_invoice ON public.payments USING btree (invoice_id)",
         "payments_pkey": "CREATE UNIQUE INDEX payments_pkey ON public.payments USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('payments'::text, to_jsonb(payments.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = payments.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "properties": {
@@ -6052,6 +7272,26 @@
       "indexes": {
         "idx_properties_customer": "CREATE INDEX idx_properties_customer ON public.properties USING btree (customer_id)",
         "properties_pkey": "CREATE UNIQUE INDEX properties_pkey ON public.properties USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('properties'::text, to_jsonb(properties.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = properties.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.properties FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "property_devices": {
@@ -6286,6 +7526,30 @@
         "property_devices_replaces_device_idx": "CREATE INDEX property_devices_replaces_device_idx ON public.property_devices USING btree (replaces_device_id)",
         "property_devices_tenant_id_id_key": "CREATE UNIQUE INDEX property_devices_tenant_id_id_key ON public.property_devices USING btree (tenant_id, id)",
         "property_devices_tenant_id_label_key": "CREATE UNIQUE INDEX property_devices_tenant_id_label_key ON public.property_devices USING btree (tenant_id, label)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('property_devices'::text, to_jsonb(property_devices.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "device_identity_guard": {
+          "definition": "CREATE TRIGGER device_identity_guard BEFORE UPDATE ON public.property_devices FOR EACH ROW EXECUTE FUNCTION device_identity_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.property_devices FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "property_pest_risk_scores": {
@@ -6415,6 +7679,26 @@
         "idx_pest_risk_property": "CREATE INDEX idx_pest_risk_property ON public.property_pest_risk_scores USING btree (property_id)",
         "idx_pest_risk_tenant": "CREATE INDEX idx_pest_risk_tenant ON public.property_pest_risk_scores USING btree (tenant_id)",
         "property_pest_risk_scores_pkey": "CREATE UNIQUE INDEX property_pest_risk_scores_pkey ON public.property_pest_risk_scores USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('property_pest_risk_scores'::text, to_jsonb(property_pest_risk_scores.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.property_pest_risk_scores FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "property_photos": {
@@ -6508,6 +7792,26 @@
         "idx_property_photos_job": "CREATE INDEX idx_property_photos_job ON public.property_photos USING btree (job_id)",
         "idx_property_photos_property": "CREATE INDEX idx_property_photos_property ON public.property_photos USING btree (property_id)",
         "property_photos_pkey": "CREATE UNIQUE INDEX property_photos_pkey ON public.property_photos USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('property_photos'::text, to_jsonb(property_photos.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM properties tenant_parent\n  WHERE (tenant_parent.id = property_photos.property_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.property_photos FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "purchase_orders": {
@@ -6596,6 +7900,26 @@
         "idx_purchase_orders_item": "CREATE INDEX idx_purchase_orders_item ON public.purchase_orders USING btree (item_id)",
         "idx_purchase_orders_tenant_status": "CREATE INDEX idx_purchase_orders_tenant_status ON public.purchase_orders USING btree (tenant_id, status)",
         "purchase_orders_pkey": "CREATE UNIQUE INDEX purchase_orders_pkey ON public.purchase_orders USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('purchase_orders'::text, to_jsonb(purchase_orders.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "quotes": {
@@ -6679,6 +8003,26 @@
         "idx_quotes_customer": "CREATE INDEX idx_quotes_customer ON public.quotes USING btree (customer_id)",
         "idx_quotes_property": "CREATE INDEX idx_quotes_property ON public.quotes USING btree (property_id)",
         "quotes_pkey": "CREATE UNIQUE INDEX quotes_pkey ON public.quotes USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('quotes'::text, to_jsonb(quotes.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = quotes.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.quotes FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "recurring_assessments": {
@@ -6775,6 +8119,26 @@
         "recurring_assessments_actor_idx": "CREATE INDEX recurring_assessments_actor_idx ON public.recurring_assessments USING btree (actor_id)",
         "recurring_assessments_pkey": "CREATE UNIQUE INDEX recurring_assessments_pkey ON public.recurring_assessments USING btree (id)",
         "recurring_assessments_tenant_id_actor_id_request_key_key": "CREATE UNIQUE INDEX recurring_assessments_tenant_id_actor_id_request_key_key ON public.recurring_assessments USING btree (tenant_id, actor_id, request_key)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('recurring_assessments'::text, to_jsonb(recurring_assessments.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.recurring_assessments FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "recurring_exception_events": {
@@ -6853,6 +8217,30 @@
         "recurring_exception_events_assessment_idx": "CREATE INDEX recurring_exception_events_assessment_idx ON public.recurring_exception_events USING btree (assessment_id)",
         "recurring_exception_events_exception_idx": "CREATE INDEX recurring_exception_events_exception_idx ON public.recurring_exception_events USING btree (exception_id)",
         "recurring_exception_events_pkey": "CREATE UNIQUE INDEX recurring_exception_events_pkey ON public.recurring_exception_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('recurring_exception_events'::text, to_jsonb(recurring_exception_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM recurring_assessments tenant_parent\n  WHERE (tenant_parent.id = recurring_exception_events.assessment_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "recurring_event_guard": {
+          "definition": "CREATE TRIGGER recurring_event_guard BEFORE DELETE OR UPDATE ON public.recurring_exception_events FOR EACH ROW EXECUTE FUNCTION recurring_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.recurring_exception_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "recurring_exceptions": {
@@ -6971,6 +8359,26 @@
         "recurring_exception_occurrence": "CREATE UNIQUE INDEX recurring_exception_occurrence ON public.recurring_exceptions USING btree (occurrence_id, reason) WHERE (occurrence_id IS NOT NULL)",
         "recurring_exceptions_pkey": "CREATE UNIQUE INDEX recurring_exceptions_pkey ON public.recurring_exceptions USING btree (id)",
         "recurring_queue": "CREATE INDEX recurring_queue ON public.recurring_exceptions USING btree (tenant_id, state, last_detected_at, id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('recurring_exceptions'::text, to_jsonb(recurring_exceptions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.recurring_exceptions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "recurring_occurrences": {
@@ -7114,6 +8522,30 @@
         "recurring_occurrences_pkey": "CREATE UNIQUE INDEX recurring_occurrences_pkey ON public.recurring_occurrences USING btree (id)",
         "recurring_occurrences_revision_id_ordinal_key": "CREATE UNIQUE INDEX recurring_occurrences_revision_id_ordinal_key ON public.recurring_occurrences USING btree (revision_id, ordinal)",
         "recurring_occurrences_revision_idx": "CREATE INDEX recurring_occurrences_revision_idx ON public.recurring_occurrences USING btree (revision_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('recurring_occurrences'::text, to_jsonb(recurring_occurrences.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "recurring_occurrence_guard": {
+          "definition": "CREATE TRIGGER recurring_occurrence_guard BEFORE DELETE OR UPDATE ON public.recurring_occurrences FOR EACH ROW EXECUTE FUNCTION recurring_occurrence_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.recurring_occurrences FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "recurring_schedule_revisions": {
@@ -7204,6 +8636,30 @@
         "recurring_schedule_revisions_contract_id_fingerprint_key": "CREATE UNIQUE INDEX recurring_schedule_revisions_contract_id_fingerprint_key ON public.recurring_schedule_revisions USING btree (contract_id, fingerprint)",
         "recurring_schedule_revisions_contract_idx": "CREATE INDEX recurring_schedule_revisions_contract_idx ON public.recurring_schedule_revisions USING btree (contract_id)",
         "recurring_schedule_revisions_pkey": "CREATE UNIQUE INDEX recurring_schedule_revisions_pkey ON public.recurring_schedule_revisions USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('recurring_schedule_revisions'::text, to_jsonb(recurring_schedule_revisions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "recurring_revision_guard": {
+          "definition": "CREATE TRIGGER recurring_revision_guard BEFORE DELETE OR UPDATE ON public.recurring_schedule_revisions FOR EACH ROW EXECUTE FUNCTION recurring_immutable()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.recurring_schedule_revisions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "routes": {
@@ -7297,6 +8753,26 @@
         "idx_routes_technician": "CREATE INDEX idx_routes_technician ON public.routes USING btree (technician_id)",
         "idx_routes_tenant": "CREATE INDEX idx_routes_tenant ON public.routes USING btree (tenant_id)",
         "routes_pkey": "CREATE UNIQUE INDEX routes_pkey ON public.routes USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('routes'::text, to_jsonb(routes.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.routes FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "service_agreements": {
@@ -7443,6 +8919,26 @@
         "idx_service_agreements_property": "CREATE INDEX idx_service_agreements_property ON public.service_agreements USING btree (property_id)",
         "idx_service_agreements_tenant": "CREATE INDEX idx_service_agreements_tenant ON public.service_agreements USING btree (tenant_id)",
         "service_agreements_pkey": "CREATE UNIQUE INDEX service_agreements_pkey ON public.service_agreements USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('service_agreements'::text, to_jsonb(service_agreements.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.service_agreements FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "service_callbacks": {
@@ -7774,6 +9270,26 @@
         "service_callbacks_source_job_idx": "CREATE INDEX service_callbacks_source_job_idx ON public.service_callbacks USING btree (source_job_id)",
         "service_callbacks_tenant_id_id_key": "CREATE UNIQUE INDEX service_callbacks_tenant_id_id_key ON public.service_callbacks USING btree (tenant_id, id)",
         "service_callbacks_tenant_id_intake_key_key": "CREATE UNIQUE INDEX service_callbacks_tenant_id_intake_key_key ON public.service_callbacks USING btree (tenant_id, intake_key)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('service_callbacks'::text, to_jsonb(service_callbacks.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.service_callbacks FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "service_contracts": {
@@ -7916,6 +9432,30 @@
         "idx_service_contracts_tenant": "CREATE INDEX idx_service_contracts_tenant ON public.service_contracts USING btree (tenant_id)",
         "service_contracts_pkey": "CREATE UNIQUE INDEX service_contracts_pkey ON public.service_contracts USING btree (id)",
         "service_contracts_warranty_policy_idx": "CREATE INDEX service_contracts_warranty_policy_idx ON public.service_contracts USING btree (warranty_policy_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('service_contracts'::text, to_jsonb(service_contracts.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "callback_contract_guard": {
+          "definition": "CREATE TRIGGER callback_contract_guard BEFORE INSERT OR UPDATE ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION callback_contract_guard()",
+          "enabled": "O"
+        },
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "subscription_billing_events": {
@@ -7985,6 +9525,26 @@
       "indexes": {
         "idx_subscription_billing_events_customer": "CREATE INDEX idx_subscription_billing_events_customer ON public.subscription_billing_events USING btree (customer_id)",
         "subscription_billing_events_pkey": "CREATE UNIQUE INDEX subscription_billing_events_pkey ON public.subscription_billing_events USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('subscription_billing_events'::text, to_jsonb(subscription_billing_events.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM customers tenant_parent\n  WHERE (tenant_parent.id = subscription_billing_events.customer_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.subscription_billing_events FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "survey_responses": {
@@ -8067,6 +9627,26 @@
         "idx_survey_resp_survey": "CREATE INDEX idx_survey_resp_survey ON public.survey_responses USING btree (survey_id)",
         "survey_responses_pkey": "CREATE UNIQUE INDEX survey_responses_pkey ON public.survey_responses USING btree (id)",
         "survey_responses_survey_id_key": "CREATE UNIQUE INDEX survey_responses_survey_id_key ON public.survey_responses USING btree (survey_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('survey_responses'::text, to_jsonb(survey_responses.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM surveys tenant_parent\n  WHERE (tenant_parent.id = survey_responses.survey_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.survey_responses FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "surveys": {
@@ -8183,6 +9763,26 @@
         "idx_surveys_technician": "CREATE INDEX idx_surveys_technician ON public.surveys USING btree (technician_id)",
         "idx_surveys_tenant": "CREATE INDEX idx_surveys_tenant ON public.surveys USING btree (tenant_id)",
         "surveys_pkey": "CREATE UNIQUE INDEX surveys_pkey ON public.surveys USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('surveys'::text, to_jsonb(surveys.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.surveys FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "technicians": {
@@ -8257,6 +9857,26 @@
       "indexes": {
         "idx_technicians_user": "CREATE INDEX idx_technicians_user ON public.technicians USING btree (user_id)",
         "technicians_pkey": "CREATE UNIQUE INDEX technicians_pkey ON public.technicians USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('technicians'::text, to_jsonb(technicians.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM users tenant_parent\n  WHERE (tenant_parent.id = technicians.user_id)))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.technicians FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "tenants": {
@@ -8416,6 +10036,26 @@
       },
       "indexes": {
         "tenants_pkey": "CREATE UNIQUE INDEX tenants_pkey ON public.tenants USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('tenants'::text, to_jsonb(tenants.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.tenants FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "territories": {
@@ -8519,6 +10159,26 @@
         "idx_territories_rep": "CREATE INDEX idx_territories_rep ON public.territories USING btree (assigned_rep_id)",
         "idx_territories_tenant": "CREATE INDEX idx_territories_tenant ON public.territories USING btree (tenant_id)",
         "territories_pkey": "CREATE UNIQUE INDEX territories_pkey ON public.territories USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('territories'::text, to_jsonb(territories.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.territories FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "training_courses": {
@@ -8593,6 +10253,26 @@
       "indexes": {
         "idx_training_courses_tenant": "CREATE INDEX idx_training_courses_tenant ON public.training_courses USING btree (tenant_id)",
         "training_courses_pkey": "CREATE UNIQUE INDEX training_courses_pkey ON public.training_courses USING btree (id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('training_courses'::text, to_jsonb(training_courses.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.training_courses FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "users": {
@@ -8674,6 +10354,42 @@
         "idx_users_tenant": "CREATE INDEX idx_users_tenant ON public.users USING btree (tenant_id)",
         "users_email_key": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)",
         "users_pkey": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+      },
+      "policies": {
+        "credential_read": {
+          "check": null,
+          "command": "r",
+          "roles": [
+            "servicing_crm_auth"
+          ],
+          "using": "true"
+        },
+        "credential_upgrade": {
+          "check": "true",
+          "command": "w",
+          "roles": [
+            "servicing_crm_auth"
+          ],
+          "using": "true"
+        },
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('users'::text, to_jsonb(users.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        }
       }
     },
     "warranty_policy_versions": {
@@ -8808,6 +10524,30 @@
         "warranty_policy_versions_tenant_id_id_key": "CREATE UNIQUE INDEX warranty_policy_versions_tenant_id_id_key ON public.warranty_policy_versions USING btree (tenant_id, id)",
         "warranty_policy_versions_tenant_id_name_version_key": "CREATE UNIQUE INDEX warranty_policy_versions_tenant_id_name_version_key ON public.warranty_policy_versions USING btree (tenant_id, name, version)",
         "warranty_policy_versions_tenant_idx": "CREATE INDEX warranty_policy_versions_tenant_idx ON public.warranty_policy_versions USING btree (tenant_id)"
+      },
+      "policies": {
+        "tenant_boundary": {
+          "check": "app_private.row_allowed('warranty_policy_versions'::text, to_jsonb(warranty_policy_versions.*), ( SELECT app_private.verified_tenant() AS verified_tenant), true)",
+          "command": "*",
+          "roles": [
+            "servicing_crm_runtime"
+          ],
+          "using": "(tenant_id = ( SELECT app_private.verified_tenant() AS verified_tenant))"
+        }
+      },
+      "row_security": {
+        "enabled": true,
+        "forced": true
+      },
+      "triggers": {
+        "tenant_relationship_guard": {
+          "definition": "CREATE TRIGGER tenant_relationship_guard BEFORE INSERT OR UPDATE ON public.warranty_policy_versions FOR EACH ROW EXECUTE FUNCTION app_private.enforce_tenant_relationships()",
+          "enabled": "O"
+        },
+        "warranty_immutable": {
+          "definition": "CREATE TRIGGER warranty_immutable BEFORE DELETE OR UPDATE ON public.warranty_policy_versions FOR EACH ROW EXECUTE FUNCTION callback_immutable()",
+          "enabled": "O"
+        }
       }
     }
   }
