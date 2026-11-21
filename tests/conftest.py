@@ -53,6 +53,51 @@ class MockResult:
         return iter(self._data)
 
 
+class MockQuery:
+    """Chainable mock SQLAlchemy Query for sync @in_async_session routes."""
+    def __init__(self, session):
+        self._session = session
+
+    def filter(self, *args, **kwargs):
+        return self
+
+    def filter_by(self, *args, **kwargs):
+        return self
+
+    def options(self, *args, **kwargs):
+        return self
+
+    def order_by(self, *args, **kwargs):
+        return self
+
+    def offset(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
+        return self
+
+    def _pop(self):
+        if self._session._results_queue:
+            next_data = self._session._results_queue.pop(0)
+            if isinstance(next_data, MockResult):
+                return list(next_data._data)
+            return list(next_data) if isinstance(next_data, (list, tuple)) else [next_data]
+        return []
+
+    def all(self):
+        return self._pop()
+
+    def first(self):
+        items = self._pop()
+        return items[0] if items else None
+
+    def count(self):
+        items = self._pop()
+        if len(items) == 1 and isinstance(items[0], int):
+            return items[0]
+        return len(items)
+
+
 class MockAsyncSession:
     """Mock async SQLAlchemy session for unit tests."""
     def __init__(self):
@@ -126,6 +171,9 @@ class MockAsyncSession:
 
     async def refresh(self, obj):
         pass
+
+    def query(self, *args, **kwargs):
+        return MockQuery(self)
 
     def add(self, obj):
         self.added.append(obj)
