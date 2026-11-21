@@ -46,6 +46,9 @@ class MockResult:
             return item[0]
         return item
 
+    def scalar_one(self):
+        return self.scalar()
+
     def __iter__(self):
         return iter(self._data)
 
@@ -129,6 +132,9 @@ class MockAsyncSession:
 
     async def close(self):
         pass
+
+    async def run_sync(self, fn, *args, **kwargs):
+        return fn(self, *args, **kwargs)
 
     async def __aenter__(self):
         return self

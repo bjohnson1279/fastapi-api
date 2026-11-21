@@ -1,9 +1,16 @@
 from fastapi import APIRouter, Depends, Request, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from app.core.database import get_db
+from app.core.database import get_db, in_async_session
 from app.models.all_models import Customer, User, Property, ServiceContract, Job, ContactLog, InternalNote
+from app.application.crm.use_cases import (
+    GetCustomerListUseCase,
+    GetCustomerProfileUseCase,
+    UpdateCustomerPreferencesUseCase,
+    CalculateCustomerHealthScoreUseCase
+)
 
 router = APIRouter()
 
@@ -87,3 +94,23 @@ async def get_customer_360(customer_id: str, request: Request, db: AsyncSession 
         "emails": [{"id": str(e.id), "address": e.email_address, "isPrimary": e.is_primary} for e in (c.emails or [])],
         "timeline": timeline,
     }
+
+
+@router.get("/{customer_id}/preferences")
+@in_async_session
+async def get_customer_preferences(customer_id: str, request: Request, db: Session = Depends(get_db)):
+    use_case = GetCustomerProfileUseCase(db)
+    profile = await use_case.execute(customer_id, getattr(request.state, "tenant_id", None))
+    if not profile:
+        raise HTTPException(404, "Customer not found")
+    return profile["preferences"]
+
+
+@router.put("/{customer_id}/preferences")
+@in_async_session
+async def update_customer_preferences(customer_id: str, data: dict, request: Request, db: Session = Depends(get_db)):
+    use_case = UpdateCustomerPreferencesUseCase(db)
+    try:
+        return await use_case.execute(customer_id, getattr(request.state, "tenant_id", None), data)
+    except ValueError as e:
+        raise HTTPException(404, str(e))

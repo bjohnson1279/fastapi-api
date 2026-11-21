@@ -71,8 +71,19 @@ def current_tenant_id():
 
 def in_async_session(function):
     """Adapt legacy ORM query handlers without opening unscoped sync connections."""
+    import asyncio
+    if inspect_iscoroutine := asyncio.iscoroutinefunction(function):
+        def _run_coro_sync(fn, *a, **kw):
+            coro = fn(*a, **kw)
+            try:
+                while True:
+                    coro.send(None)
+            except StopIteration as stop:
+                return stop.value
     @wraps(function)
     async def wrapped(*args, **kwargs):
         database = kwargs['db']
+        if inspect_iscoroutine:
+            return await database.run_sync(lambda sync: _run_coro_sync(function, *args, **dict(kwargs, db=sync)))
         return await database.run_sync(lambda sync: function(*args, **dict(kwargs, db=sync)))
     return wrapped

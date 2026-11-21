@@ -41,7 +41,7 @@ def test_create_booking_success(client: TestClient, mock_db_session):
     assert len(mock_db_session.executed_queries) >= 1
     booking_query = None
     for q in mock_db_session.executed_queries:
-        if "INSERT INTO \"Job\"" in str(q["statement"]):
+        if "INSERT INTO jobs" in str(q["statement"]):
             booking_query = q
             break
 

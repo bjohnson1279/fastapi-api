@@ -24,7 +24,7 @@ async def create_booking(data: dict, db: AsyncSession = Depends(get_db)):
     end_dt = start_dt + timedelta(hours=2)
     
     await db.execute(text("""
-        INSERT INTO "Job" (id, tenant_id, customer_id, property_id, status, scheduled_start, scheduled_end, created_at, updated_at)
+        INSERT INTO jobs (id, tenant_id, customer_id, property_id, status, scheduled_start, scheduled_end, created_at, updated_at)
         VALUES (gen_random_uuid(), :tenant_id, :customer_id, :property_id, 'scheduled', :start, :end, NOW(), NOW())
     """), {
         "tenant_id": data["tenantId"],
