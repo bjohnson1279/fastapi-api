@@ -4,7 +4,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 
-def test_property_photos_list_and_upload(client: TestClient, tmp_path):
+def test_property_photos_list_and_upload(client: TestClient, mock_db_session, tmp_path):
     res_list = client.get("/api/v1/properties/prop-1/photos")
     assert res_list.status_code == 200
     assert res_list.json() == []
@@ -20,6 +20,8 @@ def test_property_photos_list_and_upload(client: TestClient, tmp_path):
     assert body["property_id"] == "prop-1"
     assert body["caption"] == "North fence"
     assert body["tags"] == {"area": "exterior"}
+    assert len(mock_db_session.added) == 1
+    assert mock_db_session.committed is True
 
 
 def test_twilio_inbound_sms_logs_contact_and_broadcasts(client: TestClient, mock_db_session):

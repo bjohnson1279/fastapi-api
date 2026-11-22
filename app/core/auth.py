@@ -28,7 +28,12 @@ async def authenticate(authorization):
 class AuthenticationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         path = request.url.path.rstrip('/')
-        if request.method == 'OPTIONS' or path in {'/health', '/api/v1/health', '/api/v1/auth/login'}:
+        if (
+            request.method == 'OPTIONS'
+            or path in {'/health', '/api/v1/health', '/api/v1/auth/login'}
+            or path.startswith('/api/webhooks/twilio')
+            or path.startswith('/api/v1/webhooks/stripe')
+        ):
             return await call_next(request)
         try:
             actor = await authenticate(request.headers.get('authorization'))

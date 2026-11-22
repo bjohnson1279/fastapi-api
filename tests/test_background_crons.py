@@ -88,7 +88,26 @@ async def test_nightly_health_score_cron_invokes_service():
 
 @pytest.mark.asyncio
 async def test_auto_charge_recurring_contracts_runs():
-    await auto_charge_recurring_contracts()
+    inv = SimpleNamespace(
+        id=uuid4(),
+        customer_id=uuid4(),
+        total_amount=140.0,
+        status="unpaid",
+    )
+    db = AsyncMock()
+    db.add = MagicMock()
+    db.execute = AsyncMock(return_value=_mock_result([inv]))
+
+    with patch("app.domains.billing.auto_charge_cron.AsyncSessionLocal", return_value=_mock_session_cm(db)), patch(
+        "app.domains.billing.auto_charge_cron.StripeService.create_payment_intent",
+        return_value={"id": "pi_auto_1"},
+    ):
+        summary = await auto_charge_recurring_contracts()
+
+    assert summary == {"processed": 1, "succeeded": 1, "failed": 0}
+    assert inv.status == "paid"
+    assert db.add.call_count == 1
+    db.commit.assert_awaited_once()
 
 
 @pytest.mark.asyncio

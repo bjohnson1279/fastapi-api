@@ -291,3 +291,7 @@ class PropertyPestRiskScore(Base):
 
     tenant = relationship('Tenant', back_populates='pest_risk_scores')
     property = relationship('Property', back_populates='pest_risk_scores')
+
+
+from ._generated import PropertyPhoto
+
