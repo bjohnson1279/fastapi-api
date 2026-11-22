@@ -25,7 +25,7 @@ async def generate_pre_visit_notifications():
                 existing = await db.execute(
                     select(NotificationQueue).where(
                         NotificationQueue.job_id == job.id,
-                        NotificationQueue.type == 'pre_visit_reminder'
+                        NotificationQueue.message_content.like('Reminder:%')
                     )
                 )
                 if not existing.scalars().first():
@@ -34,13 +34,13 @@ async def generate_pre_visit_notifications():
                     customer = cust_result.scalars().first()
                     
                     if customer:
-                        contact_target = customer.phone or customer.email or ''
-                        channel = 'SMS' if customer.phone else 'EMAIL'
+                        contact_target = getattr(customer, 'phone', None) or getattr(customer, 'email', None) or ''
+                        channel = 'SMS' if getattr(customer, 'phone', None) else 'EMAIL'
                         
                         notification = NotificationQueue(
+                            tenant_id=getattr(job, 'tenant_id', None),
                             customer_id=job.customer_id,
                             job_id=job.id,
-                            type='pre_visit_reminder',
                             channel=channel,
                             contact_target=contact_target,
                             message_content=f"Reminder: You have an upcoming service appointment scheduled for {job.scheduled_start.strftime('%Y-%m-%d %H:%M:%S')}.",
