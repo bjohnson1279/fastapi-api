@@ -1,6 +1,8 @@
+from app.core.config import settings
+
 try:
     import stripe
-    stripe.api_key = settings.STRIPE_SECRET_KEY
+    stripe.api_key = getattr(settings, "STRIPE_SECRET_KEY", "")
 except ImportError:
     stripe = None
 
@@ -20,7 +22,7 @@ class StripeService:
     @staticmethod
     def construct_event(payload: bytes, sig_header: str):
         return stripe.Webhook.construct_event(
-            payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
+            payload, sig_header, getattr(settings, "STRIPE_WEBHOOK_SECRET", "")
         )
 
     @staticmethod
