@@ -42,4 +42,4 @@ for method,path,action in [
  ('GET','/{id}/sites','sites'),('POST','/{id}/sites','link_site'),('GET','/{id}/sites/{site_id}','site_get'),('POST','/{id}/sites/{site_id}','update_site'),
  ('POST','/{id}/sites/{site_id}/archive','archive_site'),('POST','/{id}/sites/{site_id}/reopen','reopen_site'),
  ('GET','/{id}/contacts','contacts'),('POST','/{id}/contacts','save_contact'),('POST','/{id}/contacts/{contact_id}','save_contact'),
- ('POST','/{id}/contacts/{contact_id}/archive','archive_contact'),('GET','/{id}/events','events')]: register(method,path,action)
+ ('POST','/{id}/contacts/{contact_id}/archive','archive_contact'),('GET','/{id}/events','events'),('GET','/{id}/summary','summary')]: register(method,path,action)

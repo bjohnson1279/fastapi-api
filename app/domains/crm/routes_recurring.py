@@ -34,4 +34,4 @@ def register(method: str, path: str, action: str):
         return await command(request,db,action)
     router.add_api_route(path,endpoint,methods=[method],name='recurring_'+action+'_'+method)
 
-for method,path,action in [('GET','/settings','settings_read'),('POST','/settings','settings'),('POST','/assess','assess'),('GET','/','list'),('GET','/{id}','get')]: register(method,path,action)
+for method,path,action in [('GET','/settings','settings_read'),('POST','/settings','settings'),('POST','/assess','assess'),('GET','/','list'),('GET','/{id}','get'),('POST','/{id}/resolve','resolve')]: register(method,path,action)
