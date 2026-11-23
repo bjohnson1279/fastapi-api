@@ -45,7 +45,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         request.state.tenant_id = actor['tenantId']
         request.state.user_id = actor['id']
         request.state.user_role = actor['role']
-        canonical = re.match(r'^/api/v1/(callbacks|inspections|devices|catalog|recurring|profitability|commercial|jobs)(/|$)', path)
+        canonical = re.match(r'^/api/v1/(callbacks|inspections|devices|catalog|recurring|profitability|commercial|jobs|playbooks)(/|$)', path)
         roles = {'SUPER_ADMIN', 'MANAGER'} if re.match(r'^/api/v1/(hr|finance|inventory|marketing|quotes|invoices|payments|commissions|expenses|accounting)(/|$)', path) else STAFF
         if not canonical and actor['role'] not in roles:
             return JSONResponse({'error': 'Insufficient permissions'}, status_code=403)

@@ -16,6 +16,7 @@ from app.domains.crm import (
     routes_commercial,
     routes_devices,
     routes_inspections,
+    routes_playbooks,
     routes_profitability,
     routes_recurring,
 )
@@ -106,6 +107,7 @@ def test_callback_actor_jwt_validation(monkeypatch):
         routes_commercial,
         routes_devices,
         routes_inspections,
+        routes_playbooks,
         routes_profitability,
         routes_recurring,
     ],
