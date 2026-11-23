@@ -35,5 +35,5 @@ def register(method: str, path: str, action: str):
         return await command(request,db,action)
     router.add_api_route(path,endpoint,methods=[method],name='catalog_'+action+'_'+method)
 
-for method,path,action in [('GET','/settings','settings'),('POST','/settings','settings'),('GET','/options','options'),('GET','/','list'),('POST','/','create'),('GET','/{id}','get'),('GET','/{id}/documents/{document_id}','document_get')]: register(method,path,action)
+for method,path,action in [('GET','/settings','settings'),('POST','/settings','settings'),('GET','/options','options'),('GET','/compliance-summary','compliance_summary'),('GET','/','list'),('POST','/','create'),('GET','/{id}','get'),('GET','/{id}/documents/{document_id}','document_get')]: register(method,path,action)
 for action in ['save','document','remove_document','submit','activate','reject','withdraw','next_version']: register('POST','/{id}/'+action,action)
