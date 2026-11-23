@@ -8,6 +8,8 @@ from app.domains.comms.pre_visit_cron import generate_pre_visit_notifications
 from app.domains.dispatch.job_generation_cron import calculate_daily_job_generation
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 from app.domains.billing.auto_charge_cron import auto_charge_recurring_contracts
+from app.domains.sales.follow_up_cron import process_automated_followups
+from app.domains.dispatch.inventory_cron import process_low_stock_inventory
 from app.main import process_notification_queue
 
 
@@ -130,3 +132,43 @@ async def test_process_notification_queue_dispatches_all_channels_and_handles_fa
     assert n_voice.status == "completed"
     assert n_email.status == "failed"
     assert "SMTP error" in n_email.error_log
+
+
+@pytest.mark.asyncio
+async def test_follow_up_and_inventory_crons_run():
+    fu = SimpleNamespace(
+        id=uuid4(),
+        customer_id=uuid4(),
+        sent_status="pending",
+        customer=SimpleNamespace(name="Alice"),
+        campaign=SimpleNamespace(name="Spring"),
+    )
+    email_row = SimpleNamespace(email_address="alice@example.com")
+    db1 = AsyncMock()
+    db1.execute = AsyncMock(side_effect=[_mock_result([fu]), _mock_result([email_row])])
+    mock_svc = MagicMock()
+    with patch("app.domains.sales.follow_up_cron.AsyncSessionLocal", return_value=_mock_session_cm(db1)), patch(
+        "app.domains.sales.follow_up_cron.NotificationService", return_value=mock_svc
+    ):
+        res_fu = await process_automated_followups()
+    assert res_fu == {"processed": 1, "sent": 1, "failed": 0}
+    assert fu.sent_status == "sent"
+
+    low_item = SimpleNamespace(
+        id=uuid4(),
+        tenant_id=uuid4(),
+        name="Termidor",
+        sku="TRM-1",
+        quantity=2,
+        minimum_threshold=5,
+    )
+    admin = SimpleNamespace(email="admin@example.com")
+    db2 = AsyncMock()
+    db2.add = MagicMock()
+    db2.execute = AsyncMock(side_effect=[_mock_result([low_item]), _mock_result([]), _mock_result([admin])])
+    with patch("app.domains.dispatch.inventory_cron.AsyncSessionLocal", return_value=_mock_session_cm(db2)), patch(
+        "app.domains.dispatch.inventory_cron.NotificationService", return_value=mock_svc
+    ):
+        res_inv = await process_low_stock_inventory()
+    assert res_inv == {"checked": 1, "low_stock": 1, "drafted_pos": 1}
+    assert db2.add.call_count == 1

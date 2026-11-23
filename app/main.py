@@ -89,6 +89,8 @@ scheduler = AsyncIOScheduler()
 
 from app.domains.comms.pre_visit_cron import generate_pre_visit_notifications
 from app.domains.billing.auto_charge_cron import auto_charge_recurring_contracts
+from app.domains.sales.follow_up_cron import process_automated_followups
+from app.domains.dispatch.inventory_cron import process_low_stock_inventory
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -100,6 +102,8 @@ async def lifespan(app: FastAPI):
         scheduler.add_job(worker_job(calculate_daily_job_generation), 'cron', hour=0, minute=0, id='job_generation_processor')
         scheduler.add_job(worker_job(generate_pre_visit_notifications), 'cron', minute=0, id='pre_visit_notification_generator')
         scheduler.add_job(worker_job(auto_charge_recurring_contracts), 'cron', hour=1, minute=0, id='auto_charge_processor')
+        scheduler.add_job(worker_job(process_low_stock_inventory), 'cron', hour=6, minute=0, id='inventory_low_stock_processor')
+        scheduler.add_job(worker_job(process_automated_followups), 'cron', hour=9, minute=0, id='automated_followup_processor')
         scheduler.start()
     try:
         yield
