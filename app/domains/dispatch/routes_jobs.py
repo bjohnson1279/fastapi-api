@@ -65,3 +65,11 @@ async def clock_in_job(job_id: str, request: Request, db: AsyncSession = Depends
 @router.post('/{job_id}/clock-out')
 async def clock_out_job(job_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     return await job_command(request,db,'clock_out',{'id':job_id})
+
+@router.post('/{job_id}/signature')
+async def record_job_signature(job_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'record_signature',{**await payload(request),'id':job_id})
+
+@router.get('/{job_id}/signature')
+async def get_job_signature(job_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    return await job_command(request,db,'get_signature',{'id':job_id})
