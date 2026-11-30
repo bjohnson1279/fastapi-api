@@ -35,5 +35,5 @@ def register(method: str, path: str, action: str):
         return await command(request,db,action)
     router.add_api_route(path,endpoint,methods=[method],name='device_'+action+'_'+method)
 
-for method,path,action in [('GET','/settings','settings'),('POST','/settings','settings'),('GET','/options','options'),('GET','/lookup','lookup'),('GET','/','list'),('POST','/','create'),('GET','/{id}','get')]: register(method,path,action)
-for action in ['install','relocate','retire','replace','record_service']: register('POST','/{id}/'+action,action)
+for method,path,action in [('GET','/settings','settings'),('POST','/settings','settings'),('GET','/options','options'),('GET','/lookup','lookup'),('GET','/scan','scan_qr'),('GET','/','list'),('POST','/','create'),('GET','/{id}','get'),('GET','/{id}/readings','list_readings')]: register(method,path,action)
+for action in ['install','relocate','retire','replace','record_service','assign_qr']: register('POST','/{id}/'+action,action)
