@@ -36,4 +36,4 @@ def register(method: str, path: str, action: str):
         return await command(request,db,action)
     router.add_api_route(path,endpoint,methods=[method],name='profitability_'+action+'_'+method)
 
-for method,path,action in [('GET','/settings','settings_read'),('POST','/settings','settings'),('POST','/policies','policy'),('GET','/rollup','rollup'),('GET','/','list'),('GET','/{id}','get'),('POST','/{id}/costs','record')]: register(method,path,action)
+for method,path,action in [('GET','/settings','settings_read'),('POST','/settings','settings'),('POST','/policies','policy'),('GET','/rollup','rollup'),('GET','/pnl','contract_pnl'),('GET','/contracts/{id}/pnl','contract_pnl'),('GET','/','list'),('GET','/{id}','get'),('POST','/{id}/costs','record')]: register(method,path,action)
