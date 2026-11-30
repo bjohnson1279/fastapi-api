@@ -198,7 +198,9 @@ app.include_router(events.router, prefix="/api/events", tags=["events"])
 app.include_router(chat.router, prefix="/api/v1")
 
 from app.core.auth import AuthenticationMiddleware, router as auth_router
+from app.core.routes_audit_logs import router as audit_logs_router
 app.include_router(auth_router, prefix='/api/v1/auth', tags=['authentication'])
+app.include_router(audit_logs_router, prefix='/api/v1/audit-logs', tags=['audit-logs'])
 app.add_middleware(AuthenticationMiddleware)
 
 app.add_middleware(DatabaseContextMiddleware)
