@@ -35,5 +35,5 @@ def register(method: str, path: str, action: str):
         return await command(request,db,action)
     router.add_api_route(path,endpoint,methods=[method],name='inspection_'+action+'_'+method)
 
-for method,path,action in [('GET','/settings','settings'),('POST','/settings','settings'),('GET','/options','options'),('GET','/','list'),('POST','/','create'),('GET','/{id}','get'),('GET','/{id}/attachments/{attachment_id}','attachment_get')]: register(method,path,action)
-for action in ['start','save','submit','review','cancel','attachment','propose_treatment']: register('POST','/{id}/'+action,action)
+for method,path,action in [('GET','/settings','settings'),('POST','/settings','settings'),('GET','/options','options'),('GET','/','list'),('POST','/','create'),('GET','/{id}','get'),('GET','/{id}/attachments/{attachment_id}','attachment_get'),('GET','/{id}/proposals','list_proposals')]: register(method,path,action)
+for action in ['start','save','submit','review','cancel','attachment','propose_treatment','record_consent','decline_proposal']: register('POST','/{id}/'+action,action)
