@@ -34,7 +34,10 @@ def test_create_booking_success(client: TestClient, mock_db_session):
     }
     response = client.post("/api/v1/booking/", json=payload)
     assert response.status_code == 200
-    assert response.json() == {"status": "booked"}
+    body = response.json()
+    assert body["status"] == "booked"
+    assert body["jobStatus"] == "draft"
+    assert body["autoApproved"] is False
     assert mock_db_session.committed is True
 
     # Verify query parameters passed to the database execution
@@ -50,6 +53,7 @@ def test_create_booking_success(client: TestClient, mock_db_session):
     assert params["tenant_id"] == payload["tenantId"]
     assert params["customer_id"] == payload["customerId"]
     assert params["property_id"] == payload["propertyId"]
+    assert params["status"] == "draft"
     assert params["start"] == datetime(2026, 10, 15, 10, 0)
     assert params["end"] == datetime(2026, 10, 15, 12, 0)
 
@@ -66,7 +70,7 @@ def test_create_booking_different_slot(client: TestClient, mock_db_session):
     }
     response = client.post("/api/v1/booking/", json=payload)
     assert response.status_code == 200
-    assert response.json() == {"status": "booked"}
+    assert response.json()["status"] == "booked"
     assert mock_db_session.committed is True
 
 
