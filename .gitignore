@@ -4,3 +4,9 @@ __pycache__/
 .env
 .venv
 
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+uploads/
+*.log
