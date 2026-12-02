@@ -5,16 +5,20 @@ from uuid import UUID
 from datetime import datetime
 
 from app.core.database import get_db, in_async_session, current_tenant_id
-from app.models.all_models import Quote, Payment, ErpSyncLog, QuoteStatus, PaymentStatus, ErpProvider
+from app.models.all_models import Quote as DbQuote, Payment as DbPayment, ErpSyncLog, QuoteStatus, PaymentStatus, ErpProvider, Invoice as DbInvoice
 from app.schemas.finance import (
     QuoteCreate, QuoteResponse, PaymentCreate, PaymentResponse, ErpSyncRequest, ErpSyncResponse
 )
-# Assuming Invoice, ServiceContract, Commission, Job, Customer models exist in a broader context
-try:
-    from app.models.all_models import Invoice
-    from app.models.all_models import ServiceContract, Commission, Job, Customer
-except ImportError:
-    pass
+from app.infrastructure.billing.sqlalchemy_repositories import (
+    SqlAlchemyQuoteRepository,
+    SqlAlchemyInvoiceRepository,
+    SqlAlchemyPaymentRepository
+)
+from app.application.billing.use_cases import (
+    AcceptQuoteUseCase,
+    RecordPaymentUseCase,
+    GetFinancialReportUseCase
+)
 
 router = APIRouter(prefix="/finance", tags=["Finance"])
 
@@ -22,52 +26,26 @@ router = APIRouter(prefix="/finance", tags=["Finance"])
 @in_async_session
 def get_financial_report(db: Session = Depends(get_db)):
     try:
-        contracts = db.query(ServiceContract).filter(ServiceContract.status == 'active').all()
-        mrr = 0.0
-        for c in contracts:
-            amt = float(c.recurring_amount or 0)
-            if c.cadence == 'MONTHLY': mrr += amt
-            elif c.cadence == 'QUARTERLY': mrr += (amt / 3)
-            elif c.cadence == 'SEMI_ANNUALLY': mrr += (amt / 6)
-            elif c.cadence == 'ANNUALLY': mrr += (amt / 12)
-            elif c.cadence == 'BI_MONTHLY': mrr += (amt / 2)
-        
-        commissions = db.query(Commission).all()
-        total_commissions = sum([float(c.amount) for c in commissions])
-        
-        invoices = db.query(Invoice).all()
-        outstanding_invoices = [i for i in invoices if i.status == 'unpaid']
-        
-        return {
-            "mrr": mrr,
-            "arr": mrr * 12,
-            "totalCommissions": total_commissions,
-            "activeContractsCount": len(contracts),
-            "outstandingInvoices": outstanding_invoices if outstanding_invoices else [
-                { "id": "mock-1", "totalAmount": 150.0, "status": "unpaid", "job": { "customer": { "name": "Residential Client (John Doe)" } }, "createdAt": datetime.now() },
-                { "id": "mock-2", "totalAmount": 500.0, "status": "unpaid", "job": { "customer": { "name": "Commercial Client (Big Corp)" } }, "createdAt": datetime.now() }
-            ]
-        }
+        use_case = GetFinancialReportUseCase(db)
+        return use_case.execute()
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/invoices")
 @in_async_session
 def get_invoices(db: Session = Depends(get_db)):
-    # simplified representation
-    return db.query(Invoice).order_by(Invoice.created_at.desc()).all()
+    return db.query(DbInvoice).order_by(DbInvoice.created_at.desc()).all()
 
 @router.post("/invoices", status_code=201)
 @in_async_session
 def create_invoice(invoice_data: dict, db: Session = Depends(get_db)):
     try:
-        invoice = Invoice(job_id=invoice_data['jobId'], total_amount=invoice_data['totalAmount'], status='unpaid')
+        invoice = DbInvoice(job_id=invoice_data['jobId'], total_amount=invoice_data['totalAmount'], status='unpaid')
         db.add(invoice)
-        
+        from app.models.all_models import Job
         job = db.query(Job).filter(Job.id == invoice_data['jobId']).first()
         if job:
             job.status = 'invoiced'
-            
         db.commit()
         db.refresh(invoice)
         return invoice
@@ -78,10 +56,9 @@ def create_invoice(invoice_data: dict, db: Session = Depends(get_db)):
 @router.patch("/invoices/{id}/status")
 @in_async_session
 def mark_invoice_paid(id: UUID, db: Session = Depends(get_db)):
-    invoice = db.query(Invoice).filter(Invoice.id == id).first()
+    invoice = db.query(DbInvoice).filter(DbInvoice.id == id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    
     invoice.status = 'paid'
     db.commit()
     db.refresh(invoice)
@@ -90,12 +67,12 @@ def mark_invoice_paid(id: UUID, db: Session = Depends(get_db)):
 @router.get("/quotes", response_model=List[QuoteResponse])
 @in_async_session
 def get_quotes(db: Session = Depends(get_db)):
-    return db.query(Quote).all()
+    return db.query(DbQuote).all()
 
 @router.post("/quotes", response_model=QuoteResponse, status_code=201)
 @in_async_session
 def create_quote(quote: QuoteCreate, db: Session = Depends(get_db)):
-    db_quote = Quote(
+    db_quote = DbQuote(
         customer_id=quote.customer_id,
         property_id=quote.property_id,
         total_amount=quote.total_amount,
@@ -108,37 +85,35 @@ def create_quote(quote: QuoteCreate, db: Session = Depends(get_db)):
 
 @router.patch("/quotes/{quote_id}/accept", response_model=QuoteResponse)
 @in_async_session
-def accept_quote(quote_id: UUID, db: Session = Depends(get_db)):
-    db_quote = db.query(Quote).filter(Quote.id == quote_id).first()
-    if not db_quote:
-        raise HTTPException(status_code=404, detail="Quote not found")
-    
-    db_quote.status = QuoteStatus.accepted
-    db.commit()
-    db.refresh(db_quote)
-    return db_quote
+async def accept_quote(quote_id: UUID, db: Session = Depends(get_db)):
+    try:
+        quote_repo = SqlAlchemyQuoteRepository(db)
+        use_case = AcceptQuoteUseCase(quote_repo, db)
+        result = await use_case.execute(str(quote_id))
+        return db.query(DbQuote).filter(DbQuote.id == quote_id).first()
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/payments", response_model=PaymentResponse, status_code=201)
 @in_async_session
-def record_payment(payment: PaymentCreate, db: Session = Depends(get_db)):
-    db_payment = Payment(
-        invoice_id=payment.invoice_id,
-        customer_id=payment.customer_id,
-        amount=payment.amount,
-        method=payment.method,
-        status=PaymentStatus.completed,
-        external_transaction_id=f"mock-txn-{datetime.now().timestamp()}"
-    )
-    db.add(db_payment)
-    
-    if payment.invoice_id:
-        inv = db.query(Invoice).filter(Invoice.id == payment.invoice_id).first()
-        if inv:
-            inv.status = 'paid'
-
-    db.commit()
-    db.refresh(db_payment)
-    return db_payment
+async def record_payment(payment: PaymentCreate, db: Session = Depends(get_db)):
+    try:
+        invoice_repo = SqlAlchemyInvoiceRepository(db)
+        payment_repo = SqlAlchemyPaymentRepository(db)
+        use_case = RecordPaymentUseCase(invoice_repo, payment_repo)
+        payment_dto = await use_case.execute(
+            customer_id=str(payment.customer_id),
+            amount=payment.amount,
+            method=payment.method,
+            invoice_id=str(payment.invoice_id) if payment.invoice_id else None
+        )
+        return db.query(DbPayment).filter(DbPayment.id == payment_dto["id"]).first()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/integrations/erp/sync", response_model=ErpSyncResponse)
 @in_async_session
