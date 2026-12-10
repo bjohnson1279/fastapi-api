@@ -5,6 +5,11 @@ from unittest.mock import patch, MagicMock
 # 1. Override DATABASE_URL to avoid connecting to postgres:5432
 os.environ["DATABASE_ISOLATION_REQUIRED"] = "false"
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+# 2. Keep the APScheduler cron jobs out of tests. Each TestClient runs the app
+#    lifespan, and re-adding the fixed job ids raises ConflictingIdError from the
+#    second client on. Lifespan scheduling is covered with mocks in
+#    test_main_and_database_core.py, which sets this variable itself.
+os.environ["ENABLE_BACKGROUND_JOBS"] = "false"
 
 from app.core.config import settings
 settings.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
