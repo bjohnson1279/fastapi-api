@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.models.all_models import Customer, CustomerHealthScore, ServiceContract, ContactLog
+from app.domains.crm.post_service_survey import customer_nps_signal
 
 class HealthScoreService:
     async def calculate_for_all_customers(self, db: AsyncSession):
@@ -45,7 +46,13 @@ class HealthScoreService:
             if has_recent_contact:
                 score += 20
             factors['has_recent_contact'] = has_recent_contact
-            
+
+            # Customer sentiment (Feature #20): latest NPS answer in the last year
+            nps = await customer_nps_signal(db, customer.id)
+            if nps:
+                score += nps['adjustment']
+                factors['nps'] = nps
+
             # Bound score between 0 and 100
             score = max(0, min(100, score))
 
