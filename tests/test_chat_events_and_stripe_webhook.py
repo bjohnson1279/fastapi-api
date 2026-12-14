@@ -273,7 +273,7 @@ async def test_process_notification_queue_dispatches_all_channels_and_handles_fa
     mock_svc = MagicMock()
     mock_svc.send_email.side_effect = RuntimeError("SMTP down")
 
-    with patch("app.main.AsyncSessionLocal", return_value=mock_cm), patch(
+    with patch("app.domains.comms.consent_service.channel_allowed", new=AsyncMock(return_value=True)), patch("app.main.AsyncSessionLocal", return_value=mock_cm), patch(
         "app.domains.comms.notification_service.NotificationService",
         return_value=mock_svc,
     ):

@@ -32,6 +32,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             request.method == 'OPTIONS'
             or path in {'/health', '/api/v1/health', '/api/v1/auth/login'}
             or path.startswith('/api/webhooks/twilio')
+            or path == '/api/v1/public/unsubscribe'
             or path.startswith('/api/v1/webhooks/stripe')
         ):
             return await call_next(request)
