@@ -30,6 +30,7 @@ from app.domains.crm import routes_profitability as profitability
 from app.domains.crm import routes_commercial as commercial
 from app.domains.crm import routes_catalog as catalog
 from app.domains.crm import routes_playbooks as playbooks
+from app.domains.crm import routes_safety as safety
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
@@ -168,6 +169,7 @@ app.include_router(inspections.router, prefix="/api/v1/inspections", tags=["insp
 app.include_router(devices.router, prefix="/api/v1/devices", tags=["devices"])
 app.include_router(catalog.router, prefix="/api/v1/catalog", tags=["catalog"])
 app.include_router(playbooks.router, prefix="/api/v1/playbooks", tags=["playbooks"])
+app.include_router(safety.router, prefix="/api/v1/safety", tags=["safety"])
 app.include_router(recurring.router, prefix='/api/v1/recurring', tags=['recurring'])
 app.include_router(profitability.router, prefix='/api/v1/profitability', tags=['profitability'])
 app.include_router(commercial.router, prefix='/api/v1/commercial', tags=['commercial'])

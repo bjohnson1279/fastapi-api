@@ -19,6 +19,7 @@ from app.domains.crm import (
     routes_playbooks,
     routes_profitability,
     routes_recurring,
+    routes_safety,
 )
 from app.core.audit_middleware import AuditMiddleware
 from app.core.usage_metering import UsageMeteringMiddleware
@@ -110,6 +111,7 @@ def test_callback_actor_jwt_validation(monkeypatch):
         routes_playbooks,
         routes_profitability,
         routes_recurring,
+        routes_safety,
     ],
 )
 async def test_canonical_domain_adapter_command_success_and_error_mappings(module, monkeypatch):
