@@ -124,7 +124,7 @@ async def test_process_notification_queue_dispatches_all_channels_and_handles_fa
     mock_svc = MagicMock()
     mock_svc.send_email.side_effect = RuntimeError("SMTP error")
 
-    with patch("app.main.AsyncSessionLocal", return_value=_mock_session_cm(db)):
+    with patch("app.domains.comms.consent_service.channel_allowed", new=AsyncMock(return_value=True)), patch("app.main.AsyncSessionLocal", return_value=_mock_session_cm(db)):
         with patch("app.domains.comms.notification_service.NotificationService", return_value=mock_svc):
             await process_notification_queue()
 
@@ -147,7 +147,7 @@ async def test_follow_up_and_inventory_crons_run():
     db1 = AsyncMock()
     db1.execute = AsyncMock(side_effect=[_mock_result([fu]), _mock_result([email_row])])
     mock_svc = MagicMock()
-    with patch("app.domains.sales.follow_up_cron.AsyncSessionLocal", return_value=_mock_session_cm(db1)), patch(
+    with patch("app.domains.sales.follow_up_cron.channel_allowed", new=AsyncMock(return_value=True)), patch("app.domains.sales.follow_up_cron.AsyncSessionLocal", return_value=_mock_session_cm(db1)), patch(
         "app.domains.sales.follow_up_cron.NotificationService", return_value=mock_svc
     ):
         res_fu = await process_automated_followups()

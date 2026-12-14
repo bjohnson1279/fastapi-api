@@ -4,6 +4,7 @@ from twilio.twiml.voice_response import VoiceResponse, Gather
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from app.domains.comms.opt_out import build_unsubscribe_url, list_unsubscribe_headers
 
 
 class NotificationService:
@@ -43,11 +44,22 @@ class NotificationService:
         )
         return {"success": True, "callId": call.sid}
 
-    def send_email(self, to: str, subject: str, text: str, html: str = None) -> dict:
+    def send_email(self, to: str, subject: str, text: str, html: str = None, customer_id=None) -> dict:
+        """Sends an email. Pass customer_id for any email to a customer: it adds the
+        one-click List-Unsubscribe headers (RFC 8058) and an unsubscribe footer."""
+        headers = list_unsubscribe_headers(str(customer_id)) if customer_id else None
+        unsubscribe_url = build_unsubscribe_url(str(customer_id)) if customer_id else None
+        if unsubscribe_url:
+            text = f"{text}\n\n--\nUnsubscribe from these emails: {unsubscribe_url}"
+            if html:
+                html = f'{html}<p style="font-size:12px;color:#6b7280"><a href="{unsubscribe_url}">Unsubscribe from these emails</a></p>'
+
         msg = MIMEMultipart('alternative')
         msg['Subject'] = subject
         msg['From'] = f'"Servicing CRM" <{self.smtp_from}>'
         msg['To'] = to
+        for name, value in (headers or {}).items():
+            msg[name] = value
         msg.attach(MIMEText(text, 'plain'))
         if html:
             msg.attach(MIMEText(html, 'html'))

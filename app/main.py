@@ -34,6 +34,7 @@ from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
 from app.domains.comms import routes_webhooks as webhooks
+from app.domains.comms import routes_unsubscribe as unsubscribe
 from app.domains.comms import routes_events as events
 from app.domains.comms import routes_chat as chat
 
@@ -51,6 +52,7 @@ async def process_notification_queue():
     """Background task that processes pending notifications every minute."""
     from app.models.all_models import NotificationQueue
     from app.domains.comms.notification_service import NotificationService
+    from app.domains.comms.consent_service import channel_allowed
 
     svc = NotificationService()
     async with AsyncSessionLocal() as db:
@@ -67,12 +69,21 @@ async def process_notification_queue():
             await db.commit()
 
             try:
+                customer_id = getattr(notification, 'customer_id', None)
+                # Honor notification_preferences: opted-out channels are skipped, not sent.
+                if not await channel_allowed(db, customer_id, notification.channel):
+                    notification.status = 'skipped'
+                    notification.error_log = 'Opted out'
+                    notification.processed_at = datetime.utcnow()
+                    await db.commit()
+                    continue
+
                 if notification.channel == 'SMS':
                     svc.send_sms(notification.contact_target, notification.message_content)
                 elif notification.channel == 'VOICE':
                     svc.send_robocall(notification.contact_target, notification.message_content)
                 elif notification.channel == 'EMAIL':
-                    svc.send_email(notification.contact_target, 'Servicing CRM Update', notification.message_content)
+                    svc.send_email(notification.contact_target, 'Servicing CRM Update', notification.message_content, customer_id=customer_id)
 
                 notification.status = 'completed'
                 notification.processed_at = datetime.utcnow()
@@ -189,6 +200,7 @@ app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["inventor
 
 # Webhooks
 app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+app.include_router(unsubscribe.router, prefix="/api/v1/public", tags=["unsubscribe"])
 app.include_router(webhooks_stripe.router, prefix="/api/v1/webhooks/stripe", tags=["stripe-webhooks"])
 
 # SSE Events
