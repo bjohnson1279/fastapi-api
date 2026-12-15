@@ -42,11 +42,13 @@ def update_inventory_quantity(id: UUID, payload: dict, db: Session = Depends(get
     return item
 
 @router.get("/orders")
+@router.get("/purchase-orders")
 @in_async_session
 def get_purchase_orders(db: Session = Depends(get_db)):
     return db.query(PurchaseOrder).order_by(PurchaseOrder.created_at.desc()).all()
 
 @router.post("/orders", status_code=201)
+@router.post("/purchase-orders", status_code=201)
 @in_async_session
 def create_purchase_order(payload: dict, db: Session = Depends(get_db)):
     po = PurchaseOrder(
@@ -59,6 +61,39 @@ def create_purchase_order(payload: dict, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(po)
     return po
+
+def _chemical_log_out(log) -> Dict[str, Any]:
+    return {
+        "id": str(log.id),
+        "jobId": str(log.job_id),
+        "technicianId": str(log.technician_id),
+        "inventoryItemId": str(log.inventory_item_id) if log.inventory_item_id else None,
+        "chemicalName": log.chemical_name,
+        "epaRegistrationNo": log.epa_registration_no,
+        "quantityUsed": float(log.quantity_used) if log.quantity_used is not None else None,
+        "unit": log.unit,
+        "targetPests": log.target_pests,
+        "weatherConditions": log.weather_conditions,
+        "photoUrl": log.photo_url,
+        "appliedAt": log.applied_at.isoformat() if log.applied_at else None,
+    }
+
+@router.get("/chemical-logs")
+@in_async_session
+def list_chemical_logs(
+    jobId: Optional[UUID] = Query(None),
+    technicianId: Optional[UUID] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Chemical applications of the caller's tenant (a log belongs to the tenant of its job)."""
+    query = db.query(ChemicalApplicationLog).filter(
+        ChemicalApplicationLog.job.has(Job.tenant_id == get_current_tenant_id())
+    )
+    if jobId:
+        query = query.filter(ChemicalApplicationLog.job_id == jobId)
+    if technicianId:
+        query = query.filter(ChemicalApplicationLog.technician_id == technicianId)
+    return [_chemical_log_out(log) for log in query.order_by(ChemicalApplicationLog.applied_at.desc()).all()]
 
 # Chemical Application Tracking & Inventory Deduction
 @router.post("/chemical-logs", status_code=201)

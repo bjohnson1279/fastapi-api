@@ -85,12 +85,12 @@ def test_stripe_service_operations():
 
 
 def test_stripe_webhook_route(client: TestClient):
-    r_missing = client.post("/api/v1/webhooks/stripe/stripe/webhook", content=b"{}")
+    r_missing = client.post("/api/v1/webhooks/stripe", content=b"{}")
     assert r_missing.status_code == 400
 
     with patch.object(StripeService, "construct_event", side_effect=ValueError("Invalid sig")):
         r_bad = client.post(
-            "/api/v1/webhooks/stripe/stripe/webhook",
+            "/api/v1/webhooks/stripe",
             content=b"{}",
             headers={"stripe-signature": "bad"},
         )
@@ -102,7 +102,7 @@ def test_stripe_webhook_route(client: TestClient):
         return_value={"type": "payment_intent.succeeded", "data": {"object": {"id": "pi_1"}}},
     ):
         r_ok = client.post(
-            "/api/v1/webhooks/stripe/stripe/webhook",
+            "/api/v1/webhooks/stripe",
             content=b"{}",
             headers={"stripe-signature": "good"},
         )

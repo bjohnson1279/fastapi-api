@@ -43,6 +43,7 @@ from app.domains.comms import routes_chat as chat
 from app.domains.sales import routes_canvass as canvass
 from app.domains.sales import routes_agreements as agreements
 from app.domains.sales import routes_marketing as marketing
+from app.domains.dispatch import routes_routing as routing
 from app.domains.sales import routes_territories as territories
 
 from app.domains.hr import routes as hr
@@ -198,6 +199,7 @@ app.include_router(dispatch.router, prefix="/api/v1", tags=["dispatch"])
 
 # Marketing
 app.include_router(marketing.router, prefix="/api/v1/marketing", tags=["marketing"])
+app.include_router(routing.router, prefix="/api/v1/routing", tags=["routing"])
 
 # Inventory
 app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["inventory"])
