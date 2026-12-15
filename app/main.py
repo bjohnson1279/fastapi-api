@@ -31,6 +31,7 @@ from app.domains.crm import routes_commercial as commercial
 from app.domains.crm import routes_catalog as catalog
 from app.domains.crm import routes_playbooks as playbooks
 from app.domains.crm import routes_safety as safety
+from app.domains.crm import routes_visit_calendar as visit_calendar
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
@@ -112,7 +113,7 @@ async def lifespan(app: FastAPI):
         scheduler.add_job(worker_job(process_notification_queue), 'interval', minutes=1, id='notification_processor')
         scheduler.add_job(worker_job(calculate_nightly_health_scores), 'cron', hour=0, minute=0, id='health_score_processor')
         scheduler.add_job(worker_job(calculate_daily_job_generation), 'cron', hour=0, minute=0, id='job_generation_processor')
-        scheduler.add_job(worker_job(generate_pre_visit_notifications), 'cron', minute=0, id='pre_visit_notification_generator')
+        scheduler.add_job(worker_job(generate_pre_visit_notifications), 'cron', minute='*/15', id='pre_visit_notification_generator')
         scheduler.add_job(worker_job(auto_charge_recurring_contracts), 'cron', hour=1, minute=0, id='auto_charge_processor')
         scheduler.add_job(worker_job(process_low_stock_inventory), 'cron', hour=6, minute=0, id='inventory_low_stock_processor')
         scheduler.add_job(worker_job(process_automated_followups), 'cron', hour=9, minute=0, id='automated_followup_processor')
@@ -170,6 +171,7 @@ app.include_router(devices.router, prefix="/api/v1/devices", tags=["devices"])
 app.include_router(catalog.router, prefix="/api/v1/catalog", tags=["catalog"])
 app.include_router(playbooks.router, prefix="/api/v1/playbooks", tags=["playbooks"])
 app.include_router(safety.router, prefix="/api/v1/safety", tags=["safety"])
+app.include_router(visit_calendar.router, prefix="/api/v1/visit-calendar", tags=["visit-calendar"])
 app.include_router(recurring.router, prefix='/api/v1/recurring', tags=['recurring'])
 app.include_router(profitability.router, prefix='/api/v1/profitability', tags=['profitability'])
 app.include_router(commercial.router, prefix='/api/v1/commercial', tags=['commercial'])
