@@ -162,11 +162,11 @@ def test_chat_create_conversation_and_send_message_validation(client, mock_db_se
 
 
 # ---------------------------------------------------------------------------
-# Stripe Webhook Route (/api/v1/webhooks/stripe/stripe/webhook)
+# Stripe Webhook Route (/api/v1/webhooks/stripe)
 # ---------------------------------------------------------------------------
 
 def test_stripe_webhook_missing_signature(client):
-    resp = client.post("/api/v1/webhooks/stripe/stripe/webhook", content=b"{}")
+    resp = client.post("/api/v1/webhooks/stripe", content=b"{}")
     assert resp.status_code == 400
 
 
@@ -176,7 +176,7 @@ def test_stripe_webhook_invalid_signature(client):
         side_effect=ValueError("bad signature"),
     ):
         resp = client.post(
-            "/api/v1/webhooks/stripe/stripe/webhook",
+            "/api/v1/webhooks/stripe",
             content=b"{}",
             headers={"stripe-signature": "t=1,v1=invalid"},
         )
@@ -190,7 +190,7 @@ def test_stripe_webhook_succeeded_and_failed_events(client):
             return_value={"type": event_type, "data": {"object": {"id": "pi_123"}}},
         ):
             resp = client.post(
-                "/api/v1/webhooks/stripe/stripe/webhook",
+                "/api/v1/webhooks/stripe",
                 content=b'{"id":"evt_1"}',
                 headers={"stripe-signature": "t=1,v1=valid"},
             )
