@@ -70,6 +70,7 @@ async def test_health_score_service_creates_and_updates_scores():
         scalars.first.return_value = items[0] if items else None
         res = MagicMock()
         res.scalars.return_value = scalars
+        res.scalar.return_value = None
         return res
 
     db = AsyncMock()
@@ -77,14 +78,16 @@ async def test_health_score_service_creates_and_updates_scores():
     db.execute = AsyncMock(
         side_effect=[
             _result([c1, c2]),
-            # c1: active contract + recent contact + no existing score -> 100 Low
+            # c1: active contract + recent contact + no existing score + no NPS -> 100 Low
             _result([SimpleNamespace(id=uuid4())]),
             _result([SimpleNamespace(chronological_timestamp=datetime.now(timezone.utc) - timedelta(days=5))]),
             _result([]),
-            # c2: no active contract + stale contact + existing score -> 50 Medium
+            _result([]),
+            # c2: no active contract + stale contact + existing score + no NPS -> 50 Medium
             _result([]),
             _result([SimpleNamespace(chronological_timestamp=datetime.now(timezone.utc) - timedelta(days=90))]),
             _result([existing_score]),
+            _result([]),
         ]
     )
 

@@ -149,8 +149,27 @@ async def export_report(format: str = 'csv', type: str = 'revenue', db: AsyncSes
                 "Unit": log.unit,
                 "Customer": cust.name if cust else 'Unknown'
             })
+    elif type == 'churn':
+        from app.models.all_models import CustomerHealthScore
+        result = await db.execute(select(CustomerHealthScore))
+        for s in result.scalars().all():
+            data.append({
+                "Customer": str(s.customer_id),
+                "Score": s.score,
+                "RiskLevel": s.risk_level,
+                "CalculatedAt": str(s.calculated_at),
+            })
+    elif type == 'territory':
+        from app.models.all_models import Territory
+        result = await db.execute(select(Territory))
+        for t in result.scalars().all():
+            data.append({
+                "Territory": t.name,
+                "Active": bool(t.is_active),
+                "QuotaTarget": float(t.quota_target or 0),
+            })
     else:
-        return {"error": "Unsupported report type. Use revenue, productivity, or chemicals."}
+        return {"error": "Unsupported report type. Use revenue, productivity, chemicals, churn, or territory."}
 
     if not data:
         data = [{"Message": "No data available for this report type."}]

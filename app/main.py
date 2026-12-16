@@ -30,6 +30,10 @@ from app.domains.crm import routes_profitability as profitability
 from app.domains.crm import routes_commercial as commercial
 from app.domains.crm import routes_catalog as catalog
 from app.domains.crm import routes_playbooks as playbooks
+from app.domains.crm import routes_safety as safety
+from app.domains.crm import routes_inventory_scan as inventory_scan
+from app.domains.crm import routes_pricing as pricing
+from app.domains.crm import routes_phase9 as phase9
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
@@ -47,9 +51,29 @@ from app.domains.hr import routes as hr
 from app.domains.analytics import routes as analytics
 
 
+def is_within_quiet_hours(start, end, now=None) -> bool:
+    if not start or not end:
+        return False
+    now = now or datetime.utcnow()
+    def _to_mins(val):
+        if hasattr(val, "hour") and hasattr(val, "minute"):
+            return val.hour * 60 + val.minute
+        parts = str(val).split(":")
+        try:
+            return int(parts[0]) * 60 + int(parts[1])
+        except Exception:
+            return None
+    s, e = _to_mins(start), _to_mins(end)
+    if s is None or e is None or s == e:
+        return False
+    cur = now.hour * 60 + now.minute
+    return (s <= cur < e) if s < e else (cur >= s or cur < e)
+
+
 async def process_notification_queue():
     """Background task that processes pending notifications every minute."""
     from app.models.all_models import NotificationQueue
+    from app.models._generated import NotificationPreference
     from app.domains.comms.notification_service import NotificationService
 
     svc = NotificationService()
@@ -67,14 +91,57 @@ async def process_notification_queue():
             await db.commit()
 
             try:
-                if notification.channel == 'SMS':
-                    svc.send_sms(notification.contact_target, notification.message_content)
-                elif notification.channel == 'VOICE':
-                    svc.send_robocall(notification.contact_target, notification.message_content)
-                elif notification.channel == 'EMAIL':
-                    svc.send_email(notification.contact_target, 'Servicing CRM Update', notification.message_content)
+                prefs = None
+                customer_id = getattr(notification, 'customer_id', None)
+                if customer_id:
+                    pref_result = await db.execute(
+                        select(NotificationPreference).where(
+                            NotificationPreference.customer_id == customer_id
+                        )
+                    )
+                    candidate = pref_result.scalars().first()
+                    if candidate is not None and hasattr(candidate, 'sms_enabled'):
+                        prefs = candidate
 
-                notification.status = 'completed'
+                if prefs is not None and is_within_quiet_hours(
+                    getattr(prefs, "quiet_hours_start", None),
+                    getattr(prefs, "quiet_hours_end", None),
+                ):
+                    notification.status = "pending"
+                    await db.commit()
+                    continue
+
+                if customer_id:
+                    sms_enabled = prefs.sms_enabled if prefs is not None and prefs.sms_enabled is not None else True
+                    email_enabled = prefs.email_enabled if prefs is not None and prefs.email_enabled is not None else True
+                    voice_enabled = prefs.voice_enabled if prefs is not None and prefs.voice_enabled is not None else False
+                else:
+                    sms_enabled = True
+                    email_enabled = True
+                    voice_enabled = True
+
+                skipped = False
+                if notification.channel == 'SMS':
+                    if sms_enabled:
+                        svc.send_sms(notification.contact_target, notification.message_content)
+                    else:
+                        skipped = True
+                elif notification.channel == 'VOICE':
+                    if voice_enabled:
+                        svc.send_robocall(notification.contact_target, notification.message_content)
+                    else:
+                        skipped = True
+                elif notification.channel == 'EMAIL':
+                    if email_enabled:
+                        svc.send_email(notification.contact_target, 'Servicing CRM Update', notification.message_content)
+                    else:
+                        skipped = True
+
+                if skipped:
+                    notification.status = 'skipped'
+                    notification.error_log = 'Opted out'
+                else:
+                    notification.status = 'completed'
                 notification.processed_at = datetime.utcnow()
             except Exception as e:
                 notification.status = 'failed'
@@ -157,6 +224,13 @@ app.include_router(inspections.router, prefix="/api/v1/inspections", tags=["insp
 app.include_router(devices.router, prefix="/api/v1/devices", tags=["devices"])
 app.include_router(catalog.router, prefix="/api/v1/catalog", tags=["catalog"])
 app.include_router(playbooks.router, prefix="/api/v1/playbooks", tags=["playbooks"])
+app.include_router(safety.router, prefix="/api/v1/safety", tags=["safety"])
+app.include_router(inventory_scan.router, prefix="/api/v1/inventory-scan", tags=["inventory-scan"])
+app.include_router(pricing.router, prefix="/api/v1/pricing", tags=["pricing"])
+app.include_router(phase9.fleet_router, prefix="/api/v1/fleet", tags=["fleet"])
+app.include_router(phase9.triage_router, prefix="/api/v1/triage", tags=["triage"])
+app.include_router(phase9.voip_router, prefix="/api/v1/voip", tags=["voip"])
+app.include_router(phase9.offline_sync_router, prefix="/api/v1/offline-sync", tags=["offline-sync"])
 app.include_router(recurring.router, prefix='/api/v1/recurring', tags=['recurring'])
 app.include_router(profitability.router, prefix='/api/v1/profitability', tags=['profitability'])
 app.include_router(commercial.router, prefix='/api/v1/commercial', tags=['commercial'])

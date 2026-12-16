@@ -45,6 +45,37 @@ class HealthScoreService:
             if has_recent_contact:
                 score += 20
             factors['has_recent_contact'] = has_recent_contact
+
+            # Check if health score exists
+            existing_score_result = await db.execute(
+                select(CustomerHealthScore).where(CustomerHealthScore.customer_id == customer.id)
+            )
+            existing_score = existing_score_result.scalars().first()
+
+            # Check latest NPS survey response (Feature #20)
+            try:
+                from sqlalchemy import text
+                nps_result = await db.execute(
+                    text(
+                        """
+                        SELECT sr.nps_score
+                        FROM survey_responses sr
+                        JOIN surveys s ON s.id = sr.survey_id
+                        WHERE s.customer_id = :customer_id
+                        ORDER BY sr.responded_at DESC
+                        LIMIT 1
+                        """
+                    ),
+                    {"customer_id": customer.id},
+                )
+                raw_nps = nps_result.scalar() if hasattr(nps_result, "scalar") else None
+                if isinstance(raw_nps, int):
+                    adjustment = -20 if raw_nps <= 6 else (-5 if raw_nps <= 8 else 5)
+                    category = "detractor" if raw_nps <= 6 else ("passive" if raw_nps <= 8 else "promoter")
+                    score += adjustment
+                    factors["nps"] = {"score": raw_nps, "category": category, "adjustment": adjustment}
+            except (Exception, StopAsyncIteration):
+                pass
             
             # Bound score between 0 and 100
             score = max(0, min(100, score))
@@ -55,12 +86,6 @@ class HealthScoreService:
                 risk_level = "Medium"
             else:
                 risk_level = "Low"
-
-            # Check if health score exists
-            existing_score_result = await db.execute(
-                select(CustomerHealthScore).where(CustomerHealthScore.customer_id == customer.id)
-            )
-            existing_score = existing_score_result.scalars().first()
 
             if existing_score:
                 existing_score.score = score

@@ -4,11 +4,14 @@ from sqlalchemy import select
 from fastapi import Depends
 from app.core.database import get_db
 from app.models.all_models import CustomerPhone, Customer, User, ContactLog
+from app.models._generated import NotificationPreference
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.twiml.voice_response import VoiceResponse
+from datetime import datetime
 import os
 
 router = APIRouter()
+STOP_KEYWORDS = {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}
 
 
 @router.post("/twilio/sms")
@@ -16,6 +19,8 @@ async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db
     form = await request.form()
     from_number = form.get("From", "")
     body = form.get("Body", "")
+    is_stop = str(body or "").strip().upper() in STOP_KEYWORDS
+    twiml = MessagingResponse()
 
     result = await db.execute(
         select(CustomerPhone).where(CustomerPhone.phone_number == from_number).options()
@@ -40,6 +45,27 @@ async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db
                     summary=f"Received SMS: {body}",
                 )
                 db.add(log)
+
+                if is_stop:
+                    pref_result = await db.execute(
+                        select(NotificationPreference).where(
+                            NotificationPreference.customer_id == customer.id
+                        )
+                    )
+                    pref = pref_result.scalars().first()
+                    now = datetime.utcnow()
+                    if pref is not None:
+                        pref.sms_enabled = False
+                        pref.opt_out_timestamp = now
+                        pref.updated_at = now
+                    else:
+                        db.add(NotificationPreference(
+                            customer_id=customer.id,
+                            sms_enabled=False,
+                            opt_out_timestamp=now,
+                        ))
+                    twiml.message("You have been unsubscribed from SMS notifications.")
+
                 await db.commit()
 
                 from app.domains.comms.event_bus import event_bus
@@ -49,7 +75,6 @@ async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db
                     'body': body
                 })
 
-    twiml = MessagingResponse()
     return Response(content=str(twiml), media_type="text/xml")
 
 
