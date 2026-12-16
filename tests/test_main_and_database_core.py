@@ -147,7 +147,7 @@ async def test_process_notification_queue_channels_and_error_handling():
     mock_svc = MagicMock()
     mock_svc.send_sms.side_effect = [None, RuntimeError('Twilio down')]
 
-    with patch.object(main_mod, 'AsyncSessionLocal', return_value=session_cm), \
+    with patch("app.domains.comms.consent_service.channel_allowed", new=AsyncMock(return_value=True)), patch.object(main_mod, 'AsyncSessionLocal', return_value=session_cm), \
          patch('app.domains.comms.notification_service.NotificationService', return_value=mock_svc):
         await main_mod.process_notification_queue()
 

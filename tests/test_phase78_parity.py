@@ -41,12 +41,13 @@ async def test_health_score_service_applies_nps_detractor_score():
         _res([SimpleNamespace(status="active")]),          # active contracts (+30)
         _res([]),                                          # recent contacts
         _res([existing]),                                  # existing score
-        _res(scalar_val=3),                                # NPS detractor (-20)
     ])
 
-    await HealthScoreService().calculate_for_all_customers(db)
+    nps_payload = {"score": 3, "category": "detractor", "adjustment": -20}
+    with patch("app.domains.crm.health_score_service.customer_nps_signal", new_callable=AsyncMock, return_value=nps_payload):
+        await HealthScoreService().calculate_for_all_customers(db)
     assert existing.score == 60  # 50 + 30 - 20
-    assert existing.factors["nps"] == {"score": 3, "category": "detractor", "adjustment": -20}
+    assert existing.factors["nps"] == nps_payload
 
 
 def test_booking_reschedule_and_cancel_endpoints(client: TestClient, mock_db_session, monkeypatch):

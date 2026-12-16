@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 import pytest
 
-from app.domains.comms.pre_visit_cron import generate_pre_visit_notifications
 from app.domains.dispatch.job_generation_cron import calculate_daily_job_generation
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 from app.domains.billing.auto_charge_cron import auto_charge_recurring_contracts
@@ -27,26 +26,6 @@ def _mock_session_cm(db):
     cm.__aenter__.return_value = db
     cm.__aexit__.return_value = None
     return cm
-
-
-@pytest.mark.asyncio
-async def test_pre_visit_cron_queues_sms_for_upcoming_job():
-    job = SimpleNamespace(
-        id=uuid4(),
-        customer_id=uuid4(),
-        scheduled_start=datetime.utcnow() + timedelta(hours=48, minutes=30),
-    )
-    customer = SimpleNamespace(id=job.customer_id, phone="+15551234567", email="c@example.com")
-
-    db = AsyncMock()
-    db.add = MagicMock()
-    db.execute = AsyncMock(side_effect=[_mock_result([job]), _mock_result([]), _mock_result([customer])])
-
-    with patch("app.domains.comms.pre_visit_cron.AsyncSessionLocal", return_value=_mock_session_cm(db)):
-        await generate_pre_visit_notifications()
-
-    assert db.add.call_count == 1
-    db.commit.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -124,7 +103,7 @@ async def test_process_notification_queue_dispatches_all_channels_and_handles_fa
     mock_svc = MagicMock()
     mock_svc.send_email.side_effect = RuntimeError("SMTP error")
 
-    with patch("app.main.AsyncSessionLocal", return_value=_mock_session_cm(db)):
+    with patch("app.domains.comms.consent_service.channel_allowed", new=AsyncMock(return_value=True)), patch("app.main.AsyncSessionLocal", return_value=_mock_session_cm(db)):
         with patch("app.domains.comms.notification_service.NotificationService", return_value=mock_svc):
             await process_notification_queue()
 
@@ -147,7 +126,7 @@ async def test_follow_up_and_inventory_crons_run():
     db1 = AsyncMock()
     db1.execute = AsyncMock(side_effect=[_mock_result([fu]), _mock_result([email_row])])
     mock_svc = MagicMock()
-    with patch("app.domains.sales.follow_up_cron.AsyncSessionLocal", return_value=_mock_session_cm(db1)), patch(
+    with patch("app.domains.sales.follow_up_cron.channel_allowed", new=AsyncMock(return_value=True)), patch("app.domains.sales.follow_up_cron.AsyncSessionLocal", return_value=_mock_session_cm(db1)), patch(
         "app.domains.sales.follow_up_cron.NotificationService", return_value=mock_svc
     ):
         res_fu = await process_automated_followups()

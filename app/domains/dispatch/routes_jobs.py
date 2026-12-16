@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.domains.crm.routes_callbacks import callback_actor
+from app.domains.crm.post_service_survey import queue_post_service_survey
 
 router = APIRouter()
 
@@ -16,13 +17,16 @@ async def job_command(request: Request, db: AsyncSession, action: str, body: dic
         function = 'job_page' if action in ('list','calendar') else 'job_api'
         value = (await db.execute(text('SELECT '+function+'(:action, CAST(:tenant AS uuid), CAST(:actor AS uuid), CAST(:body AS jsonb))'), dict(action=action,tenant=tenant,actor=actor,body=json.dumps(body)))).scalar_one()
         await db.commit()
-        return value
     except Exception as exc:
         await db.rollback()
         original = getattr(exc,'orig',exc)
         code = getattr(original,'sqlstate',None) or getattr(getattr(original,'__cause__',None),'sqlstate',None)
         status = {'P0400':400,'P0401':401,'P0403':403,'P0404':404,'P0409':409,'22P02':400,'22007':400,'23502':400,'23514':400}.get(code,500)
         raise HTTPException(status, 'Job operation failed' if status==500 else 'Job request denied or invalid') from None
+    # Feature #20: a job that this call completed gets its post-service survey.
+    if action in ('update','clock_out') and isinstance(value,dict) and value.get('status')=='completed':
+        await queue_post_service_survey(db, value.get('id'))
+    return value
 
 async def payload(request: Request):
     try:

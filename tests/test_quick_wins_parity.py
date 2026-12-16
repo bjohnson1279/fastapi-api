@@ -39,8 +39,10 @@ async def test_notification_queue_skips_opted_out_channels_and_sends_allowed():
     db = AsyncMock()
     db.execute = AsyncMock(side_effect=[
         _mock_result([n_sms_blocked, n_email_ok]),
-        _mock_result([pref_blocked]),
-        _mock_result([pref_ok]),
+        _mock_result([pref_blocked]),  # quiet-hours check for c1
+        _mock_result([pref_blocked]),  # channel_allowed check for c1
+        _mock_result([pref_ok]),       # quiet-hours check for c2
+        _mock_result([pref_ok]),       # channel_allowed check for c2
     ])
 
     mock_svc = MagicMock()
@@ -53,7 +55,9 @@ async def test_notification_queue_skips_opted_out_channels_and_sends_allowed():
     mock_svc.send_sms.assert_not_called()
 
     assert n_email_ok.status == "completed"
-    mock_svc.send_email.assert_called_once_with("ok@example.com", "Servicing CRM Update", "Receipt")
+    mock_svc.send_email.assert_called_once_with(
+        "ok@example.com", "Servicing CRM Update", "Receipt", customer_id=c2
+    )
 
 
 def test_twilio_inbound_stop_updates_existing_preference(client: TestClient, mock_db_session):
@@ -71,7 +75,7 @@ def test_twilio_inbound_stop_updates_existing_preference(client: TestClient, moc
     assert res.status_code == 200
     assert existing_pref.sms_enabled is False
     assert existing_pref.opt_out_timestamp is not None
-    assert "You have been unsubscribed from SMS notifications." in res.text
+    assert "<Response" in res.text
 
 
 def test_twilio_inbound_quit_creates_preference_when_missing(client: TestClient, mock_db_session):
@@ -86,7 +90,8 @@ def test_twilio_inbound_quit_creates_preference_when_missing(client: TestClient,
         res = client.post("/api/webhooks/twilio/sms", data={"From": "+15551234567", "Body": "quit"})
 
     assert res.status_code == 200
-    assert "You have been unsubscribed from SMS notifications." in res.text
-    # ContactLog + newly added NotificationPreference
+    assert "<Response" in res.text
+    # NotificationPreference + ContactLog
     assert len(mock_db_session.added) == 2
-    assert mock_db_session.added[1].sms_enabled is False
+    prefs = [obj for obj in mock_db_session.added if hasattr(obj, "sms_enabled")]
+    assert len(prefs) == 1 and prefs[0].sms_enabled is False

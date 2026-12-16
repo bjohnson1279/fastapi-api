@@ -167,8 +167,12 @@ async def test_health_score_naive_timestamp_and_cron_error():
     res_existing = MagicMock()
     res_existing.scalars.return_value.first.return_value = None
 
+    res_nps = MagicMock()
+    res_nps.scalar_one_or_none.return_value = None
+
     db = AsyncMock()
-    db.execute.side_effect = [res_customers, res_contracts, res_contacts, res_existing]
+    db.begin_nested = MagicMock(return_value=AsyncMock())
+    db.execute.side_effect = [res_customers, res_contracts, res_contacts, res_nps, res_existing]
     db.add = MagicMock()
 
     svc = HealthScoreService()

@@ -34,16 +34,19 @@ from app.domains.crm import routes_safety as safety
 from app.domains.crm import routes_inventory_scan as inventory_scan
 from app.domains.crm import routes_pricing as pricing
 from app.domains.crm import routes_phase9 as phase9
+from app.domains.crm import routes_visit_calendar as visit_calendar
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
 
 from app.domains.comms import routes_webhooks as webhooks
+from app.domains.comms import routes_unsubscribe as unsubscribe
 from app.domains.comms import routes_events as events
 from app.domains.comms import routes_chat as chat
 
 from app.domains.sales import routes_canvass as canvass
 from app.domains.sales import routes_agreements as agreements
 from app.domains.sales import routes_marketing as marketing
+from app.domains.dispatch import routes_routing as routing
 from app.domains.sales import routes_territories as territories
 
 from app.domains.hr import routes as hr
@@ -75,6 +78,7 @@ async def process_notification_queue():
     from app.models.all_models import NotificationQueue
     from app.models._generated import NotificationPreference
     from app.domains.comms.notification_service import NotificationService
+    from app.domains.comms.consent_service import channel_allowed
 
     svc = NotificationService()
     async with AsyncSessionLocal() as db:
@@ -91,7 +95,6 @@ async def process_notification_queue():
             await db.commit()
 
             try:
-                prefs = None
                 customer_id = getattr(notification, 'customer_id', None)
                 if customer_id:
                     pref_result = await db.execute(
@@ -99,49 +102,31 @@ async def process_notification_queue():
                             NotificationPreference.customer_id == customer_id
                         )
                     )
-                    candidate = pref_result.scalars().first()
-                    if candidate is not None and hasattr(candidate, 'sms_enabled'):
-                        prefs = candidate
+                    prefs = pref_result.scalars().first()
+                    if prefs is not None and is_within_quiet_hours(
+                        getattr(prefs, "quiet_hours_start", None),
+                        getattr(prefs, "quiet_hours_end", None),
+                    ):
+                        notification.status = "pending"
+                        await db.commit()
+                        continue
 
-                if prefs is not None and is_within_quiet_hours(
-                    getattr(prefs, "quiet_hours_start", None),
-                    getattr(prefs, "quiet_hours_end", None),
-                ):
-                    notification.status = "pending"
+                # Honor notification_preferences: opted-out channels are skipped, not sent.
+                if not await channel_allowed(db, customer_id, notification.channel):
+                    notification.status = 'skipped'
+                    notification.error_log = 'Opted out'
+                    notification.processed_at = datetime.utcnow()
                     await db.commit()
                     continue
 
-                if customer_id:
-                    sms_enabled = prefs.sms_enabled if prefs is not None and prefs.sms_enabled is not None else True
-                    email_enabled = prefs.email_enabled if prefs is not None and prefs.email_enabled is not None else True
-                    voice_enabled = prefs.voice_enabled if prefs is not None and prefs.voice_enabled is not None else False
-                else:
-                    sms_enabled = True
-                    email_enabled = True
-                    voice_enabled = True
-
-                skipped = False
                 if notification.channel == 'SMS':
-                    if sms_enabled:
-                        svc.send_sms(notification.contact_target, notification.message_content)
-                    else:
-                        skipped = True
+                    svc.send_sms(notification.contact_target, notification.message_content)
                 elif notification.channel == 'VOICE':
-                    if voice_enabled:
-                        svc.send_robocall(notification.contact_target, notification.message_content)
-                    else:
-                        skipped = True
+                    svc.send_robocall(notification.contact_target, notification.message_content)
                 elif notification.channel == 'EMAIL':
-                    if email_enabled:
-                        svc.send_email(notification.contact_target, 'Servicing CRM Update', notification.message_content)
-                    else:
-                        skipped = True
+                    svc.send_email(notification.contact_target, 'Servicing CRM Update', notification.message_content, customer_id=customer_id)
 
-                if skipped:
-                    notification.status = 'skipped'
-                    notification.error_log = 'Opted out'
-                else:
-                    notification.status = 'completed'
+                notification.status = 'completed'
                 notification.processed_at = datetime.utcnow()
             except Exception as e:
                 notification.status = 'failed'
@@ -167,7 +152,7 @@ async def lifespan(app: FastAPI):
         scheduler.add_job(worker_job(process_notification_queue), 'interval', minutes=1, id='notification_processor')
         scheduler.add_job(worker_job(calculate_nightly_health_scores), 'cron', hour=0, minute=0, id='health_score_processor')
         scheduler.add_job(worker_job(calculate_daily_job_generation), 'cron', hour=0, minute=0, id='job_generation_processor')
-        scheduler.add_job(worker_job(generate_pre_visit_notifications), 'cron', minute=0, id='pre_visit_notification_generator')
+        scheduler.add_job(worker_job(generate_pre_visit_notifications), 'cron', minute='*/15', id='pre_visit_notification_generator')
         scheduler.add_job(worker_job(auto_charge_recurring_contracts), 'cron', hour=1, minute=0, id='auto_charge_processor')
         scheduler.add_job(worker_job(process_low_stock_inventory), 'cron', hour=6, minute=0, id='inventory_low_stock_processor')
         scheduler.add_job(worker_job(process_automated_followups), 'cron', hour=9, minute=0, id='automated_followup_processor')
@@ -231,6 +216,7 @@ app.include_router(phase9.fleet_router, prefix="/api/v1/fleet", tags=["fleet"])
 app.include_router(phase9.triage_router, prefix="/api/v1/triage", tags=["triage"])
 app.include_router(phase9.voip_router, prefix="/api/v1/voip", tags=["voip"])
 app.include_router(phase9.offline_sync_router, prefix="/api/v1/offline-sync", tags=["offline-sync"])
+app.include_router(visit_calendar.router, prefix="/api/v1/visit-calendar", tags=["visit-calendar"])
 app.include_router(recurring.router, prefix='/api/v1/recurring', tags=['recurring'])
 app.include_router(profitability.router, prefix='/api/v1/profitability', tags=['profitability'])
 app.include_router(commercial.router, prefix='/api/v1/commercial', tags=['commercial'])
@@ -257,12 +243,14 @@ app.include_router(dispatch.router, prefix="/api/v1", tags=["dispatch"])
 
 # Marketing
 app.include_router(marketing.router, prefix="/api/v1/marketing", tags=["marketing"])
+app.include_router(routing.router, prefix="/api/v1/routing", tags=["routing"])
 
 # Inventory
 app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["inventory"])
 
 # Webhooks
 app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+app.include_router(unsubscribe.router, prefix="/api/v1/public", tags=["unsubscribe"])
 app.include_router(webhooks_stripe.router, prefix="/api/v1/webhooks/stripe", tags=["stripe-webhooks"])
 
 # SSE Events

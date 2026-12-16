@@ -6,7 +6,6 @@ router = APIRouter()
 
 @router.post("")
 @router.post("/")
-@router.post("/stripe/webhook")
 async def stripe_webhook(request: Request):
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")

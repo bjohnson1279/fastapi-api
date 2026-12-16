@@ -4,23 +4,45 @@ from sqlalchemy import select
 from fastapi import Depends
 from app.core.database import get_db
 from app.models.all_models import CustomerPhone, Customer, User, ContactLog
-from app.models._generated import NotificationPreference
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.twiml.voice_response import VoiceResponse
-from datetime import datetime
+from twilio.request_validator import RequestValidator
+from app.domains.comms.opt_out import classify_sms_keyword
+from app.domains.comms.consent_service import apply_sms_keyword
 import os
 
 router = APIRouter()
-STOP_KEYWORDS = {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}
+
+
+def is_valid_twilio_request(request: Request, form) -> bool:
+    """Twilio webhooks are public, so they must prove they came from Twilio.
+    Validation runs whenever TWILIO_AUTH_TOKEN is configured. Set
+    TWILIO_WEBHOOK_BASE_URL to the public origin Twilio calls when the API sits
+    behind a proxy, because the signature covers the exact URL."""
+    auth_token = os.environ.get("TWILIO_AUTH_TOKEN")
+    if not auth_token:
+        return True
+    signature = request.headers.get("x-twilio-signature")
+    if not signature:
+        return False
+    base = os.environ.get("TWILIO_WEBHOOK_BASE_URL") or f"{request.url.scheme}://{request.url.netloc}"
+    path = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return RequestValidator(auth_token).validate(f"{base.rstrip('/')}{path}", dict(form), signature)
 
 
 @router.post("/twilio/sms")
 async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db)):
     form = await request.form()
+    if not is_valid_twilio_request(request, form):
+        return Response(content="Invalid Twilio signature", status_code=403)
     from_number = form.get("From", "")
     body = form.get("Body", "")
-    is_stop = str(body or "").strip().upper() in STOP_KEYWORDS
-    twiml = MessagingResponse()
+
+    keyword_action = classify_sms_keyword(body)
+    if keyword_action and from_number:
+        # STOP / START are consent changes, logged per customer by the consent service.
+        await apply_sms_keyword(db, from_number, keyword_action, body.strip())
+        return Response(content=str(MessagingResponse()), media_type="text/xml")
 
     result = await db.execute(
         select(CustomerPhone).where(CustomerPhone.phone_number == from_number).options()
@@ -45,27 +67,6 @@ async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db
                     summary=f"Received SMS: {body}",
                 )
                 db.add(log)
-
-                if is_stop:
-                    pref_result = await db.execute(
-                        select(NotificationPreference).where(
-                            NotificationPreference.customer_id == customer.id
-                        )
-                    )
-                    pref = pref_result.scalars().first()
-                    now = datetime.utcnow()
-                    if pref is not None:
-                        pref.sms_enabled = False
-                        pref.opt_out_timestamp = now
-                        pref.updated_at = now
-                    else:
-                        db.add(NotificationPreference(
-                            customer_id=customer.id,
-                            sms_enabled=False,
-                            opt_out_timestamp=now,
-                        ))
-                    twiml.message("You have been unsubscribed from SMS notifications.")
-
                 await db.commit()
 
                 from app.domains.comms.event_bus import event_bus
@@ -75,12 +76,15 @@ async def handle_inbound_sms(request: Request, db: AsyncSession = Depends(get_db
                     'body': body
                 })
 
+    twiml = MessagingResponse()
     return Response(content=str(twiml), media_type="text/xml")
 
 
 @router.post("/twilio/voice-gather")
 async def handle_voice_gather(request: Request):
     form = await request.form()
+    if not is_valid_twilio_request(request, form):
+        return Response(content="Invalid Twilio signature", status_code=403)
     digits = form.get("Digits", "")
 
     twiml = VoiceResponse()
