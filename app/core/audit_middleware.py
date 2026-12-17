@@ -5,16 +5,35 @@ from app.core.database import AsyncSessionLocal
 import json
 import re
 
+SENSITIVE_KEYS = {"password", "password_hash", "passwordHash", "token", "secret", "api_key"}
+
+
+def _sanitize_payload(obj):
+    if isinstance(obj, dict):
+        return {k: ("***" if k in SENSITIVE_KEYS else _sanitize_payload(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_payload(item) for item in obj]
+    return obj
+
+
 class AuditMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
+        new_values = {}
+        is_mutation = request.method in ["POST", "PUT", "PATCH", "DELETE"]
+        skip_audit = "/auth" in request.url.path or "/health" in request.url.path
+        if is_mutation and not skip_audit:
+            try:
+                raw_body = await request.body()
+                if raw_body:
+                    parsed = json.loads(raw_body.decode("utf-8"))
+                    new_values = _sanitize_payload(parsed) if isinstance(parsed, (dict, list)) else {}
+            except Exception:
+                new_values = {}
+
         response = await call_next(request)
         
         # Only capture mutations
-        if request.method in ["POST", "PUT", "PATCH", "DELETE"]:
-            # Don't audit auth or very noisy endpoints
-            if "/auth" in request.url.path or "/health" in request.url.path:
-                return response
-
+        if is_mutation and not skip_audit:
             tenant_id = getattr(request.state, "tenant_id", "00000000-0000-0000-0000-000000000000")
             actor_id = getattr(request.state, "user_id", None)
             actor_role = getattr(request.state, "user_role", None)
@@ -34,10 +53,6 @@ class AuditMiddleware(BaseHTTPMiddleware):
                     entity_id = part
                 elif entity_type == "unknown":
                     entity_type = part
-
-            # Fastapi request.body() cannot be read twice easily in middleware without caching.
-            # We will leave new_values as null for now to avoid breaking the stream, or we can use empty dict.
-            new_values = {}
 
             async with AsyncSessionLocal() as session:
                 try:

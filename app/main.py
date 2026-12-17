@@ -31,6 +31,9 @@ from app.domains.crm import routes_commercial as commercial
 from app.domains.crm import routes_catalog as catalog
 from app.domains.crm import routes_playbooks as playbooks
 from app.domains.crm import routes_safety as safety
+from app.domains.crm import routes_inventory_scan as inventory_scan
+from app.domains.crm import routes_pricing as pricing
+from app.domains.crm import routes_phase9 as phase9
 from app.domains.crm import routes_visit_calendar as visit_calendar
 from app.domains.crm import routes_properties as properties
 from app.domains.crm.health_score_cron import calculate_nightly_health_scores
@@ -51,9 +54,29 @@ from app.domains.hr import routes as hr
 from app.domains.analytics import routes as analytics
 
 
+def is_within_quiet_hours(start, end, now=None) -> bool:
+    if not start or not end:
+        return False
+    now = now or datetime.utcnow()
+    def _to_mins(val):
+        if isinstance(getattr(val, "hour", None), int) and isinstance(getattr(val, "minute", None), int):
+            return val.hour * 60 + val.minute
+        parts = str(val).split(":")
+        try:
+            return int(parts[0]) * 60 + int(parts[1])
+        except Exception:
+            return None
+    s, e = _to_mins(start), _to_mins(end)
+    if s is None or e is None or s == e:
+        return False
+    cur = now.hour * 60 + now.minute
+    return (s <= cur < e) if s < e else (cur >= s or cur < e)
+
+
 async def process_notification_queue():
     """Background task that processes pending notifications every minute."""
     from app.models.all_models import NotificationQueue
+    from app.models._generated import NotificationPreference
     from app.domains.comms.notification_service import NotificationService
     from app.domains.comms.consent_service import channel_allowed
 
@@ -80,6 +103,21 @@ async def process_notification_queue():
                     notification.processed_at = datetime.utcnow()
                     await db.commit()
                     continue
+
+                if customer_id:
+                    pref_result = await db.execute(
+                        select(NotificationPreference).where(
+                            NotificationPreference.customer_id == customer_id
+                        )
+                    )
+                    prefs = pref_result.scalars().first()
+                    if prefs is not None and is_within_quiet_hours(
+                        getattr(prefs, "quiet_hours_start", None),
+                        getattr(prefs, "quiet_hours_end", None),
+                    ):
+                        notification.status = "pending"
+                        await db.commit()
+                        continue
 
                 if notification.channel == 'SMS':
                     svc.send_sms(notification.contact_target, notification.message_content)
@@ -172,6 +210,12 @@ app.include_router(devices.router, prefix="/api/v1/devices", tags=["devices"])
 app.include_router(catalog.router, prefix="/api/v1/catalog", tags=["catalog"])
 app.include_router(playbooks.router, prefix="/api/v1/playbooks", tags=["playbooks"])
 app.include_router(safety.router, prefix="/api/v1/safety", tags=["safety"])
+app.include_router(inventory_scan.router, prefix="/api/v1/inventory-scan", tags=["inventory-scan"])
+app.include_router(pricing.router, prefix="/api/v1/pricing", tags=["pricing"])
+app.include_router(phase9.fleet_router, prefix="/api/v1/fleet", tags=["fleet"])
+app.include_router(phase9.triage_router, prefix="/api/v1/triage", tags=["triage"])
+app.include_router(phase9.voip_router, prefix="/api/v1/voip", tags=["voip"])
+app.include_router(phase9.offline_sync_router, prefix="/api/v1/offline-sync", tags=["offline-sync"])
 app.include_router(visit_calendar.router, prefix="/api/v1/visit-calendar", tags=["visit-calendar"])
 app.include_router(recurring.router, prefix='/api/v1/recurring', tags=['recurring'])
 app.include_router(profitability.router, prefix='/api/v1/profitability', tags=['profitability'])

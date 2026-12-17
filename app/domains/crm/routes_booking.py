@@ -1,12 +1,24 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from app.core.database import get_db
 from datetime import datetime, timedelta
 from typing import Optional
+import os
 
 router = APIRouter()
 DEFAULT_SLOTS = ["08:00", "10:00", "12:00", "14:00"]
+
+
+def _min_notice_hours() -> float:
+    try:
+        return max(0.0, float(os.getenv("BOOKING_MIN_NOTICE_HOURS", "24")))
+    except ValueError:
+        return 24.0
+
+
+def _blackout_dates() -> set[str]:
+    return {d.strip() for d in os.getenv("BOOKING_BLACKOUT_DATES", "").split(",") if d.strip()}
 
 
 @router.get("/slots")
@@ -116,3 +128,74 @@ async def create_booking(data: dict, db: AsyncSession = Depends(get_db)):
     )
     await db.commit()
     return {"status": "booked", "jobStatus": job_status, "autoApproved": is_repeat}
+
+
+@router.post("/{job_id}/reschedule")
+async def reschedule_booking(job_id: str, data: dict, db: AsyncSession = Depends(get_db)):
+    """Reschedule an existing booking enforcing blackout dates and minimum notice window."""
+    date_str = data.get("date")
+    time_str = data.get("time")
+    if not date_str or not time_str:
+        raise HTTPException(status_code=400, detail="New date and time are required")
+    if date_str in _blackout_dates():
+        raise HTTPException(status_code=400, detail="Requested date is a blackout date")
+
+    res = await db.execute(
+        text("SELECT id, status, scheduled_start FROM jobs WHERE id = :id"),
+        {"id": job_id},
+    )
+    row = res.first() if hasattr(res, "first") else None
+    if not row:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    status = row[1] if isinstance(row, (tuple, list)) else getattr(row, "status", "")
+    sched_start = row[2] if isinstance(row, (tuple, list)) else getattr(row, "scheduled_start", None)
+    if status in ("completed", "invoiced", "cancelled"):
+        raise HTTPException(status_code=400, detail=f"Cannot reschedule a {status} booking")
+
+    if isinstance(sched_start, str):
+        sched_start = datetime.fromisoformat(sched_start.replace("Z", "+00:00")).replace(tzinfo=None)
+    if sched_start is not None:
+        sched_start = sched_start.replace(tzinfo=None)
+        if sched_start - datetime.utcnow() < timedelta(hours=_min_notice_hours()):
+            raise HTTPException(status_code=400, detail="Minimum notice period required to reschedule booking")
+
+    start_dt = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+    end_dt = start_dt + timedelta(hours=2)
+    await db.execute(
+        text("UPDATE jobs SET scheduled_start = :start, scheduled_end = :end, updated_at = NOW() WHERE id = :id"),
+        {"id": job_id, "start": start_dt, "end": end_dt},
+    )
+    await db.commit()
+    return {"id": job_id, "status": status, "scheduledStart": start_dt.isoformat(), "rescheduled": True}
+
+
+@router.post("/{job_id}/cancel")
+async def cancel_booking(job_id: str, db: AsyncSession = Depends(get_db)):
+    """Cancel an existing booking enforcing minimum notice window."""
+    res = await db.execute(
+        text("SELECT id, status, scheduled_start FROM jobs WHERE id = :id"),
+        {"id": job_id},
+    )
+    row = res.first() if hasattr(res, "first") else None
+    if not row:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    status = row[1] if isinstance(row, (tuple, list)) else getattr(row, "status", "")
+    sched_start = row[2] if isinstance(row, (tuple, list)) else getattr(row, "scheduled_start", None)
+    if status in ("completed", "invoiced", "cancelled"):
+        raise HTTPException(status_code=400, detail=f"Cannot cancel a {status} booking")
+
+    if isinstance(sched_start, str):
+        sched_start = datetime.fromisoformat(sched_start.replace("Z", "+00:00")).replace(tzinfo=None)
+    if sched_start is not None:
+        sched_start = sched_start.replace(tzinfo=None)
+        if sched_start - datetime.utcnow() < timedelta(hours=_min_notice_hours()):
+            raise HTTPException(status_code=400, detail="Minimum notice period required to cancel booking")
+
+    await db.execute(
+        text("UPDATE jobs SET status = 'cancelled', updated_at = NOW() WHERE id = :id"),
+        {"id": job_id},
+    )
+    await db.commit()
+    return {"id": job_id, "status": "cancelled", "cancelled": True}
