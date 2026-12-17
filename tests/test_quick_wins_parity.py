@@ -39,10 +39,9 @@ async def test_notification_queue_skips_opted_out_channels_and_sends_allowed():
     db = AsyncMock()
     db.execute = AsyncMock(side_effect=[
         _mock_result([n_sms_blocked, n_email_ok]),
-        _mock_result([pref_blocked]),  # quiet-hours check for c1
-        _mock_result([pref_blocked]),  # channel_allowed check for c1
-        _mock_result([pref_ok]),       # quiet-hours check for c2
+        _mock_result([pref_blocked]),  # channel_allowed check for c1 (opted out -> skipped immediately)
         _mock_result([pref_ok]),       # channel_allowed check for c2
+        _mock_result([pref_ok]),       # quiet-hours check for c2
     ])
 
     mock_svc = MagicMock()

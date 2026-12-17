@@ -59,7 +59,7 @@ def is_within_quiet_hours(start, end, now=None) -> bool:
         return False
     now = now or datetime.utcnow()
     def _to_mins(val):
-        if hasattr(val, "hour") and hasattr(val, "minute"):
+        if isinstance(getattr(val, "hour", None), int) and isinstance(getattr(val, "minute", None), int):
             return val.hour * 60 + val.minute
         parts = str(val).split(":")
         try:
@@ -96,6 +96,14 @@ async def process_notification_queue():
 
             try:
                 customer_id = getattr(notification, 'customer_id', None)
+                # Honor notification_preferences: opted-out channels are skipped, not sent.
+                if not await channel_allowed(db, customer_id, notification.channel):
+                    notification.status = 'skipped'
+                    notification.error_log = 'Opted out'
+                    notification.processed_at = datetime.utcnow()
+                    await db.commit()
+                    continue
+
                 if customer_id:
                     pref_result = await db.execute(
                         select(NotificationPreference).where(
@@ -110,14 +118,6 @@ async def process_notification_queue():
                         notification.status = "pending"
                         await db.commit()
                         continue
-
-                # Honor notification_preferences: opted-out channels are skipped, not sent.
-                if not await channel_allowed(db, customer_id, notification.channel):
-                    notification.status = 'skipped'
-                    notification.error_log = 'Opted out'
-                    notification.processed_at = datetime.utcnow()
-                    await db.commit()
-                    continue
 
                 if notification.channel == 'SMS':
                     svc.send_sms(notification.contact_target, notification.message_content)
