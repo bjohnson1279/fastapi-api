@@ -1,0 +1,29 @@
+name: Dependabot Rebase Queue
+
+# Keeps auto-merge-enabled Dependabot PRs up to date with master, one at a time.
+# Each auto-merge pushes to master, which runs this again for the next PR.
+# The schedule is a backstop for when the queue stalls (a failed PR, a missed event).
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  rebase-queue:
+    uses: bjohnson1279/servicing-crm/.github/workflows/reusable-dependabot-rebase.yml@main
+    with:
+      required-check: CI
+    secrets:
+      AUTOMATION_TOKEN: ${{ secrets.DEPENDABOT_AUTOMATION_TOKEN }}
