@@ -104,10 +104,17 @@ async def upload_document(
     if task_id and not (await db.execute(select(EmployeeOnboardingTask.id).where(EmployeeOnboardingTask.id == task_id, EmployeeOnboardingTask.user_id == user_id))).scalar_one_or_none():
         raise HTTPException(404, 'Task not found')
     filename = f"{uuid.uuid4()}{os.path.splitext(document.filename or '')[1]}"
-    filepath = os.path.join(UPLOAD_DIR, filename)
     content = await document.read()
-    with open(filepath, 'wb') as f:
-        f.write(content)
+    from app.core.storage import get_storage_adapter, is_s3_storage
+    if is_s3_storage():
+        filepath = get_storage_adapter().put_object(
+            f"onboarding/{filename}", content, document.content_type or "application/octet-stream"
+        )
+    else:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        filepath = os.path.join(UPLOAD_DIR, filename)
+        with open(filepath, 'wb') as f:
+            f.write(content)
 
     doc = EmployeeDocument(
         user_id=user_id,
@@ -140,6 +147,17 @@ async def download_document(document_id: str, request: Request, db: AsyncSession
     doc = (await db.execute(select(EmployeeDocument).where(EmployeeDocument.id == identity, EmployeeDocument.user.has(User.tenant_id == request.state.tenant_id)))).scalars().first()
     if not doc:
         raise HTTPException(404, 'Document not found')
+    from app.core.storage import get_storage_adapter, is_s3_storage
+    if str(doc.file_path).startswith('s3://') or is_s3_storage():
+        from fastapi.responses import Response
+        payload = get_storage_adapter().get_object_bytes(doc.file_path)
+        if payload is None:
+            raise HTTPException(404, 'Document not found')
+        return Response(
+            content=payload,
+            media_type='application/octet-stream',
+            headers={'Cache-Control': 'no-store', 'Content-Disposition': 'attachment'},
+        )
     path = Path(doc.file_path).resolve()
     roots = [Path(UPLOAD_DIR).resolve(), (Path(__file__).resolve().parents[2] / 'uploads').resolve()]
     if not any(path.is_relative_to(root) and path != root for root in roots) or not path.is_file():

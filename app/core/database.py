@@ -11,9 +11,31 @@ request_actor = ContextVar('database_request_actor', default=None)
 worker_context = ContextVar('database_worker_context', default=False)
 def url(name, fallback):
     return os.getenv(name, fallback).replace('postgresql://', 'postgresql+asyncpg://', 1)
-engine = create_async_engine(settings.DATABASE_URL, echo=False)
-auth_engine = create_async_engine(url('AUTH_DATABASE_URL', settings.DATABASE_URL), echo=False)
-worker_engine = create_async_engine(url('WORKER_DATABASE_URL', settings.DATABASE_URL), echo=False)
+
+def get_pool_kwargs():
+    is_lambda = os.getenv('RUNTIME_MODE', 'server').lower() == 'lambda'
+    raw_max = os.getenv('DB_POOL_MAX')
+    try:
+        pool_size = int(raw_max) if raw_max else (2 if is_lambda else 10)
+    except ValueError:
+        pool_size = 2 if is_lambda else 10
+    if pool_size <= 0:
+        pool_size = 2 if is_lambda else 10
+    return {
+        'pool_size': pool_size,
+        'max_overflow': 0 if is_lambda else 10,
+        'pool_pre_ping': True,
+    }
+
+def _make_engine(db_url):
+    kwargs = {'echo': False}
+    if db_url.startswith('postgresql'):
+        kwargs.update(get_pool_kwargs())
+    return create_async_engine(db_url, **kwargs)
+
+engine = _make_engine(settings.DATABASE_URL)
+auth_engine = _make_engine(url('AUTH_DATABASE_URL', settings.DATABASE_URL))
+worker_engine = _make_engine(url('WORKER_DATABASE_URL', settings.DATABASE_URL))
 
 class TenantSession(Session):
     pass
@@ -57,7 +79,10 @@ class DatabaseContextMiddleware:
 
 async def verify_database_roles():
     if os.getenv('DATABASE_ISOLATION_REQUIRED') != 'true': return
-    for database, name, bypass in [(engine,'servicing_crm_runtime',False),(auth_engine,'servicing_crm_auth',False),(worker_engine,'servicing_crm_worker',True)]:
+    checks = [(engine,'servicing_crm_runtime',False),(auth_engine,'servicing_crm_auth',False)]
+    if os.getenv('ENABLE_BACKGROUND_JOBS', 'true').lower() != 'false':
+        checks.append((worker_engine,'servicing_crm_worker',True))
+    for database, name, bypass in checks:
         async with database.connect() as connection:
             row = (await connection.execute(text('SELECT current_user AS name, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user'))).mappings().one()
             if row['name'] != name or row['rolsuper'] or row['rolbypassrls'] != bypass:

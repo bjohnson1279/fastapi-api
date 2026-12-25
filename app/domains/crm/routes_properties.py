@@ -9,6 +9,7 @@ import inspect
 from datetime import datetime
 from pydantic import BaseModel
 from app.core.database import get_db
+from app.core.storage import get_storage_adapter, is_s3_storage
 from app.models.all_models import PropertyPhoto
 
 router = APIRouter()
@@ -56,9 +57,16 @@ async def upload_property_photo(
         filename = f"{int(time.time())}-{uuid.uuid4()}{file_ext}"
         filepath = os.path.join(UPLOAD_DIR, filename)
 
-        os.makedirs(UPLOAD_DIR, exist_ok=True)
-        with open(filepath, "wb") as buffer:
-            buffer.write(await photo.read())
+        content = await photo.read()
+        if is_s3_storage():
+            url = get_storage_adapter().put_object(
+                f"photos/{filename}", content, photo.content_type or "application/octet-stream"
+            )
+        else:
+            os.makedirs(UPLOAD_DIR, exist_ok=True)
+            with open(filepath, "wb") as buffer:
+                buffer.write(content)
+            url = f"/uploads/photos/{filename}"
 
         parsed_tags = None
         if tags:
@@ -69,7 +77,6 @@ async def upload_property_photo(
 
         photo_id = uuid.uuid4()
         now = datetime.utcnow()
-        url = f"/uploads/photos/{filename}"
 
         try:
             prop_uuid = uuid.UUID(str(property_id))
