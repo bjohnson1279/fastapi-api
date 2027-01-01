@@ -1,0 +1,3 @@
+[report]
+# Without this, the fail-under check rounds to a whole percent, so 95.5% passes a 96% floor.
+precision = 2
